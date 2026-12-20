@@ -1,0 +1,2320 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#065f46" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="জমি হিসাব" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>ভূমি ও জমি-জমার হিসাব | খতিয়ান, দাগ, অংশ, নকশা ও খাজনা ব্যবস্থাপনা</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap');
+
+    :root {
+      --brand: #065f46;
+      --brand-light: #047857;
+      --brand-bg: #ecfdf5;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #e2e8f0;
+    }
+
+    html, body {
+      font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f3f6f4;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .bn-num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+    /* Bottom nav safe area on mobile */
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0.75rem); }
+
+    /* Toast animation */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter { animation: slideUp 0.22s ease-out; }
+
+    /* Print Styles */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 11pt !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      body.print-mode-single #print-all-view {
+        display: none !important;
+      }
+      body.print-mode-single #print-single-view {
+        display: block !important;
+      }
+      body:not(.print-mode-single) #print-single-view {
+        display: none !important;
+      }
+      body:not(.print-mode-single) #print-all-view {
+        display: block !important;
+      }
+      table {
+        border-collapse: collapse !important;
+        width: 100% !important;
+      }
+      th, td {
+        border: 1px solid #334155 !important;
+        padding: 5px 7px !important;
+        font-size: 9.5pt !important;
+        text-align: left !important;
+      }
+      th {
+        background-color: #f1f5f9 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-card {
+        border: 1px solid #334155 !important;
+        padding: 12px !important;
+        page-break-inside: avoid;
+      }
+      .print-noksha-img {
+        max-height: 360px !important;
+        width: auto !important;
+        margin: 0 auto !important;
+        display: block !important;
+        border: 1px solid #94a3b8 !important;
+      }
+    }
+
+    .print-only { display: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="no-print sticky top-0 z-30 bg-emerald-900 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-emerald-700/90 border border-emerald-500/40 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-emerald-100" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold leading-tight truncate">জমি-জমার হিসাব</h1>
+          <p class="text-[11px] sm:text-xs text-emerald-200 truncate">খতিয়ান, দাগ, অংশ, নকশা, অবস্থা ও খাজনা</p>
+        </div>
+      </div>
+
+      <!-- Desktop nav actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-install-app" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs sm:text-sm font-semibold border border-emerald-500/50 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+          </svg>
+          <span class="hidden sm:inline">ইনস্টল</span>
+        </button>
+        <button id="btn-print-all" type="button"
+          class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-xs sm:text-sm font-medium border border-emerald-600/50 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/>
+          </svg>
+          প্রিন্ট
+        </button>
+        <button id="btn-add-record" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white text-emerald-900 hover:bg-emerald-50 text-xs sm:text-sm font-bold shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span class="hidden xs:inline">নতুন জমি</span>
+          <span class="xs:hidden">যোগ</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Desktop Tabs -->
+    <nav class="hidden md:block bg-emerald-950/50 border-t border-emerald-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1" id="desktop-tabs">
+        <button data-tab="dashboard" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition">ড্যাশবোর্ড</button>
+        <button data-tab="records" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition">জমি ও খতিয়ান</button>
+        <button data-tab="noksha" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition">নকশা ও PDF ফাইল</button>
+        <button data-tab="khajna" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition">খাজনা হিসাব</button>
+        <button data-tab="data" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition">ইমপোর্ট / ব্যাকআপ</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="no-print flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8">
+
+    <!-- Notice Banner if sample data is active -->
+    <div id="demo-banner" class="hidden mb-4 bg-amber-50 border border-amber-200 rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-2.5 text-sm text-amber-900">
+        <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <p class="leading-snug">
+          এটি বর্তমানে <strong>নমুনা তথ্য (Demo Data)</strong> দিয়ে প্রদর্শিত হচ্ছে। আপনার কম্পিউটারের <span class="font-mono text-xs bg-amber-100 px-1.5 py-0.5 rounded">New folder (3)</span>-এর তথ্য দেখতে <strong>ইমপোর্ট / ব্যাকআপ</strong> ট্যাব থেকে CSV/JSON আপলোড করুন অথবা নিজে নতুন জমি যোগ করুন।
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-go-import" type="button" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition">
+          ফাইল ইমপোর্ট
+        </button>
+        <button id="btn-clear-demo" type="button" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-semibold transition">
+          নমুনা মুছুন
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel space-y-5">
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="kpi-grid"></div>
+
+      <!-- Summary Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Unit Converter & Totals -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <h2 class="text-base font-bold text-slate-900 mb-3">নিজ অংশের মোট জমির পরিমাপ</h2>
+          <div id="unit-breakdown" class="space-y-2.5 text-sm"></div>
+          <p class="text-[11px] text-slate-500 mt-3 pt-2.5 border-t border-slate-100">
+            হিসাবের মানদণ্ড: ১ একর = ১০০ শতাংশ, ১ বিঘা = ৩৩ শতাংশ, ১ কাঠা = ১.৬৫ শতাংশ (সরকারি স্ট্যান্ডার্ড)।
+          </p>
+        </div>
+
+        <!-- Status Breakdown -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <h2 class="text-base font-bold text-slate-900 mb-3">বর্তমান অবস্থা অনুযায়ী</h2>
+          <div id="status-breakdown" class="space-y-2.5 text-sm"></div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 mb-3">দ্রুত কাজ</h2>
+            <div class="space-y-2">
+              <button type="button" data-action="add" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-sm font-semibold transition">
+                <span>নতুন খতিয়ান/দাগ যোগ করুন</span>
+                <span>＋</span>
+              </button>
+              <button type="button" data-action="print-all" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 text-sm font-semibold border border-slate-200 transition">
+                <span>সম্পূর্ণ রিপোর্ট প্রিন্ট (A4)</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
+              </button>
+              <button type="button" data-action="go-khajna" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 text-sm font-semibold border border-slate-200 transition">
+                <span>বকেয়া খাজনা দেখুন</span>
+                <span>→</span>
+              </button>
+              <button type="button" data-action="go-data" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 text-sm font-semibold border border-slate-200 transition">
+                <span>CSV/JSON ইমপোর্ট ও ব্যাকআপ</span>
+                <span>⇄</span>
+              </button>
+            </div>
+          </div>
+          <p id="last-updated-text" class="text-[11px] text-slate-400 mt-4 text-right"></p>
+        </div>
+      </div>
+
+      <!-- Recent Records Preview -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-900">সাম্প্রতিক খতিয়ান ও দাগসমূহ</h2>
+          <button type="button" data-action="go-records" class="text-xs font-semibold text-emerald-700 hover:underline">সব দেখুন →</button>
+        </div>
+        <div id="dashboard-recent" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- TAB: RECORDS -->
+    <section id="tab-records" class="tab-panel hidden space-y-4">
+      <!-- Search & Filter Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          <div class="lg:col-span-2 relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+            </svg>
+            <input id="filter-search" type="text" placeholder="মৌজা, খতিয়ান, দাগ বা মালিকের নাম খুঁজুন..."
+              class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600" />
+          </div>
+          <select id="filter-type" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30">
+            <option value="">সকল খতিয়ানের ধরন</option>
+            <option value="সিএস">সিএস (CS)</option>
+            <option value="এসএ">এসএ (SA)</option>
+            <option value="আরএস">আরএস (RS)</option>
+            <option value="বিএস/বিআরএস">বিএস / বিআরএস (BS/BRS)</option>
+            <option value="নামজারি">নামজারি (Mutation)</option>
+          </select>
+          <select id="filter-status" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30">
+            <option value="">সকল বর্তমান অবস্থা</option>
+            <option value="নিষ্কণ্টক (দখলে)">নিষ্কণ্টক (দখলে)</option>
+            <option value="ইজারা / বর্গা">ইজারা / বর্গা</option>
+            <option value="বিরোধপূর্ণ">বিরোধপূর্ণ</option>
+            <option value="মামলাধীন">মামলাধীন</option>
+            <option value="বিক্রীত / হস্তান্তরিত">বিক্রীত / হস্তান্তরিত</option>
+          </select>
+          <select id="filter-khajna" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30">
+            <option value="">সকল খাজনা স্ট্যাটাস</option>
+            <option value="পরিশোধিত">খাজনা পরিশোধিত</option>
+            <option value="বকেয়া">খাজনা বকেয়া</option>
+            <option value="আংশিক পরিশোধিত">আংশিক পরিশোধিত</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600">
+          <span id="records-count-summary">মোট ০টি রেকর্ড</span>
+          <div class="flex items-center gap-2">
+            <button id="btn-reset-filters" type="button" class="px-2.5 py-1 rounded-lg hover:bg-slate-100 text-slate-600 font-medium">ফিল্টার রিসেট</button>
+            <button id="btn-print-filtered" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold">
+              প্রিন্ট তালিকা
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop Table View -->
+      <div class="hidden lg:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-700 border-b border-slate-200 text-xs font-bold">
+              <tr>
+                <th class="px-4 py-3">মৌজা ও জেএল</th>
+                <th class="px-4 py-3">খতিয়ান (ধরন)</th>
+                <th class="px-4 py-3">দাগ ও শ্রেণি</th>
+                <th class="px-4 py-3 text-right">মোট জমি</th>
+                <th class="px-4 py-3 text-right">অংশ ও নিজ জমি</th>
+                <th class="px-4 py-3">বর্তমান অবস্থা</th>
+                <th class="px-4 py-3">খাজনা</th>
+                <th class="px-4 py-3 text-center">নকশা</th>
+                <th class="px-4 py-3 text-right">অ্যাকশন</th>
+              </tr>
+            </thead>
+            <tbody id="records-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Mobile / Tablet Card View -->
+      <div id="records-card-list" class="grid grid-cols-1 md:grid-cols-2 lg:hidden gap-3"></div>
+    </section>
+
+    <!-- TAB: NOKSHA GALLERY & PDF DOCUMENTS -->
+    <section id="tab-noksha" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">নকশা, দলিল ও PDF ডকুমেন্ট গ্যালারি</h2>
+            <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+              একবার <span class="font-mono bg-slate-100 px-1 rounded">New folder (3)</span> ফোল্ডার বা JPG/PDF ফাইল যুক্ত করলেই তা আপনার ডিভাইসে স্থায়ীভাবে সেভ হয়ে থাকবে—অ্যাপ বন্ধ করে আবার খুললেও পুনরায় অ্যাড করতে হবে না।
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-semibold cursor-pointer transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
+              ফোল্ডার থেকে যুক্ত করুন
+              <input id="input-folder-files" type="file" webkitdirectory multiple accept=".jpg,.jpeg,.png,.pdf,image/*,application/pdf" class="hidden" />
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold cursor-pointer transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              JPG / PDF ফাইল বাছাই
+              <input id="input-multi-docs" type="file" multiple accept=".jpg,.jpeg,.png,.pdf,image/*,application/pdf" class="hidden" />
+            </label>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
+          <span id="docs-count-summary">মোট ০টি JPG/PDF ডকুমেন্ট যুক্ত আছে</span>
+          <button type="button" data-action="add" class="text-emerald-700 font-semibold hover:underline">＋ নির্দিষ্ট দাগের সাথে নতুন জমি যোগ করুন</button>
+        </div>
+      </div>
+
+      <div id="uploaded-docs-wrap" class="hidden space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <h3 class="text-sm font-bold text-slate-800">ফোল্ডার অনুযায়ী JPG ও PDF ফাইলসমূহ</h3>
+          <button type="button" id="btn-clear-uploaded-docs" class="text-xs font-semibold text-rose-600 hover:underline">সব আপলোড ফাইল সরান</button>
+        </div>
+        <div id="folder-filter-bar" class="flex flex-wrap items-center gap-2"></div>
+        <div id="uploaded-docs-grid" class="space-y-4"></div>
+      </div>
+
+      <div class="space-y-2.5">
+        <h3 class="text-sm font-bold text-slate-800 px-1">খতিয়ান ও দাগের সাথে সংযুক্ত নকশা</h3>
+        <div id="noksha-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB: KHAJNA -->
+    <section id="tab-khajna" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="khajna-summary-cards"></div>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-900">খাজনা / ভূমি উন্নয়ন কর বিবরণী</h2>
+          <button type="button" id="btn-print-khajna" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold">প্রিন্ট করুন</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-700 border-b border-slate-200 text-xs font-bold">
+              <tr>
+                <th class="px-4 py-3">মৌজা / খতিয়ান / দাগ</th>
+                <th class="px-4 py-3">মালিক / ওয়ারিশ</th>
+                <th class="px-4 py-3">সর্বশেষ পরিশোধের সন</th>
+                <th class="px-4 py-3">দাখিলা / রসিদ নং</th>
+                <th class="px-4 py-3 text-right">বার্ষিক কর (৳)</th>
+                <th class="px-4 py-3 text-right">বকেয়া (৳)</th>
+                <th class="px-4 py-3">অবস্থা</th>
+                <th class="px-4 py-3 text-right">রসিদ</th>
+              </tr>
+            </thead>
+            <tbody id="khajna-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: IMPORT / EXPORT / BACKUP -->
+    <section id="tab-data" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Import Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900">আপনার ফোল্ডারের ডেটা ইমপোর্ট করুন</h2>
+              <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                আপনার কম্পিউটারের <span class="font-mono bg-slate-100 px-1 rounded">New folder (3)</span> ফোল্ডারে থাকা CSV (Excel থেকে সেভ করা) অথবা এই অ্যাপের JSON ব্যাকআপ ফাইল সরাসরি এখানে আপলোড করুন।
+              </p>
+            </div>
+          </div>
+
+          <label class="block border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-emerald-50/40 rounded-xl p-6 text-center cursor-pointer transition">
+            <input id="input-import-file" type="file" accept=".json,.csv" class="hidden" />
+            <p class="text-sm font-semibold text-emerald-900">CSV অথবা JSON ফাইল নির্বাচন করুন</p>
+            <p class="text-xs text-slate-500 mt-1">ক্লিক করে ফাইল বাছাই করুন (পিসি ও মোবাইল উভয়েই কাজ করে)</p>
+          </label>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button id="btn-download-template" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition">
+              নমুনা CSV টেমপ্লেট ডাউনলোড
+            </button>
+          </div>
+
+          <div class="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-200 leading-relaxed">
+            <strong>CSV কলামের নাম:</strong> mouza, jlNo, upazila, district, ownerName, khatianType, khatianNo, dagNo, landClass, totalArea, sharePct, currentStatus, khajnaStatus, lastPaidYear, dakhilaNo, annualTax, dueAmount, notes
+          </div>
+        </div>
+
+        <!-- Backup & Export Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900">ব্যাকআপ ও এক্সপোর্ট</h2>
+              <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                সব তথ্য আপনার ব্রাউজারে নিরাপদে সংরক্ষিত থাকে। পিসি থেকে মোবাইলে তথ্য নিতে JSON ব্যাকআপ ডাউনলোড করে মোবাইলে ইমপোর্ট করুন।
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="btn-export-json" type="button" class="px-4 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold transition">
+              সম্পূর্ণ ব্যাকআপ (JSON)
+            </button>
+            <button id="btn-export-csv" type="button" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold transition">
+              এক্সেল / CSV ডাউনলোড
+            </button>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <button id="btn-restore-demo" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium">
+              নমুনা ডেটা ফিরিয়ে আনুন
+            </button>
+            <button id="btn-clear-all" type="button" class="px-3 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-700 text-xs font-semibold">
+              সব তথ্য মুছে ফেলুন
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Offline Unit Calculator -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <h2 class="text-base font-bold text-slate-900 mb-3">জমি পরিমাপ কনভার্টার (দ্রুত হিসাব)</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">শতাংশ (Decimal)</label>
+            <input id="calc-decimal" type="number" step="any" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bn-num focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">কাঠা (১.৬৫ শতক)</label>
+            <input id="calc-katha" type="number" step="any" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bn-num focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">বিঘা (৩৩ শতক)</label>
+            <input id="calc-bigha" type="number" step="any" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bn-num focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">একর (১০০ শতক)</label>
+            <input id="calc-acre" type="number" step="any" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bn-num focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] pb-safe">
+    <div class="grid grid-cols-5 h-16" id="mobile-tabs">
+      <button data-tab="dashboard" class="m-tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0h6"/></svg>
+        <span>হোম</span>
+      </button>
+      <button data-tab="records" class="m-tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <span>খতিয়ান</span>
+      </button>
+      <button data-tab="noksha" class="m-tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+        <span>নকশা/PDF</span>
+      </button>
+      <button data-tab="khajna" class="m-tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+        <span>খাজনা</span>
+      </button>
+      <button data-tab="data" class="m-tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <span>ডেটা</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ADD / EDIT MODAL -->
+  <div id="modal-form" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-[2px]">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 id="modal-form-title" class="text-base sm:text-lg font-bold text-slate-900">নতুন জমি ও খতিয়ান যোগ করুন</h3>
+        <button type="button" id="btn-close-form" class="w-8 h-8 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-600 text-lg">✕</button>
+      </div>
+      <form id="record-form" class="overflow-y-auto p-5 space-y-4">
+        <input type="hidden" id="f-id" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">মৌজার নাম *</label>
+            <input id="f-mouza" required type="text" placeholder="যেমন: সাভার" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">জেএল নম্বর</label>
+            <input id="f-jl" type="text" placeholder="যেমন: ৪৫" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">উপজেলা / থানা</label>
+            <input id="f-upazila" type="text" placeholder="যেমন: সাভার" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">জেলা</label>
+            <input id="f-district" type="text" placeholder="যেমন: ঢাকা" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">খতিয়ানের ধরন</label>
+            <select id="f-khatian-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="সিএস">সিএস (CS)</option>
+              <option value="এসএ">এসএ (SA)</option>
+              <option value="আরএস">আরএস (RS)</option>
+              <option value="বিএস/বিআরএস">বিএস / বিআরএস (BS/BRS)</option>
+              <option value="নামজারি" selected>নামজারি (Mutation)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">খতিয়ান নম্বর *</label>
+            <input id="f-khatian-no" required type="text" placeholder="যেমন: ১২৩৪" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">দাগ নম্বর *</label>
+            <input id="f-dag-no" required type="text" placeholder="যেমন: ৫৬৭" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">মালিক / ওয়ারিশের নাম</label>
+            <input id="f-owner" type="text" placeholder="যেমন: মোঃ রেজাউল করিম" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">জমির শ্রেণি</label>
+            <select id="f-class" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="ভিটা / বাড়ি">ভিটা / বাড়ি</option>
+              <option value="নাল / আবাদি">নাল / আবাদি</option>
+              <option value="বাগান / চালা">বাগান / চালা</option>
+              <option value="পুকুর / ডোবা">পুকুর / ডোবা</option>
+              <option value="বাণিজ্যিক / দোকান">বাণিজ্যিক / দোকান</option>
+              <option value="রাস্তা / অন্যান্য">রাস্তা / অন্যান্য</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-emerald-50/60 p-3 rounded-xl border border-emerald-100">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">দাগে মোট জমি (শতাংশ) *</label>
+            <input id="f-total-area" required type="number" step="0.01" min="0" placeholder="যেমন: 33" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white bn-num" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">আপনার অংশ (%)</label>
+            <input id="f-share-pct" type="number" step="0.01" min="0" max="100" value="100" placeholder="যেমন: 50" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white bn-num" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-emerald-900 mb-1">নিজ অংশের জমি</label>
+            <div id="f-own-preview" class="px-3 py-2 rounded-xl bg-white border border-emerald-200 text-sm font-bold text-emerald-800 bn-num">0.00 শতাংশ</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">বর্তমান অবস্থা</label>
+            <select id="f-status" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="নিষ্কণ্টক (দখলে)">নিষ্কণ্টক (দখলে)</option>
+              <option value="ইজারা / বর্গা">ইজারা / বর্গা</option>
+              <option value="বিরোধপূর্ণ">বিরোধপূর্ণ</option>
+              <option value="মামলাধীন">মামলাধীন</option>
+              <option value="বিক্রীত / হস্তান্তরিত">বিক্রীত / হস্তান্তরিত</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">খাজনার অবস্থা</label>
+            <select id="f-khajna-status" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="পরিশোধিত">পরিশোধিত</option>
+              <option value="বকেয়া">বকেয়া</option>
+              <option value="আংশিক পরিশোধিত">আংশিক পরিশোধিত</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">সর্বশেষ খাজনা পরিশোধের সন</label>
+            <input id="f-paid-year" type="text" placeholder="যেমন: ১৪৩২ বঙ্গাব্দ / ২০২৬" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">দাখিলা / রসিদ নম্বর</label>
+            <input id="f-dakhila" type="text" placeholder="যেমন: ২০২৬-০০৪৫৮" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">বার্ষিক খাজনা (টাকা)</label>
+            <input id="f-annual-tax" type="number" step="1" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bn-num" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">বকেয়া খাজনা (টাকা)</label>
+            <input id="f-due-amount" type="number" step="1" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bn-num" />
+          </div>
+        </div>
+
+        <!-- Noksha Upload -->
+        <div class="pt-2 border-t border-slate-100">
+          <label class="block text-xs font-bold text-slate-700 mb-1">নকশা / মৌজা ম্যাপ / PDF ফাইল (ঐচ্ছিক)</label>
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold cursor-pointer transition">
+              JPG / PDF আপলোড
+              <input id="f-noksha-file" type="file" accept="image/*,.pdf,application/pdf" class="hidden" />
+            </label>
+            <button id="btn-remove-noksha" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs text-rose-700 hover:bg-rose-50 font-semibold">নকশা সরান</button>
+            <span id="f-noksha-name" class="text-xs text-slate-500 truncate max-w-[200px]"></span>
+          </div>
+          <div id="f-noksha-preview-wrap" class="hidden mt-2">
+            <img id="f-noksha-preview" src="" alt="নকশা প্রিভিউ" class="max-h-40 rounded-lg border border-slate-200 object-contain" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">মন্তব্য / নোট (দলিল নং, চৌহদ্দি, ওয়ারিশ বিবরণ ইত্যাদি)</label>
+          <textarea id="f-notes" rows="2" placeholder="দলিল নম্বর, তারিখ বা অতিরিক্ত তথ্য লিখুন..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+          <button type="button" id="btn-cancel-form" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50">বাতিল</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow-sm">সংরক্ষণ করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DETAIL & SINGLE PRINT MODAL -->
+  <div id="modal-detail" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-[2px]">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-emerald-900 text-white">
+        <h3 class="text-base font-bold">জমির বিস্তারিত তথ্য ও নকশা</h3>
+        <button type="button" id="btn-close-detail" class="w-8 h-8 rounded-full hover:bg-emerald-800 flex items-center justify-center text-white text-lg">✕</button>
+      </div>
+      <div id="detail-content" class="overflow-y-auto p-5 space-y-4"></div>
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <button id="btn-detail-edit" type="button" class="px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs sm:text-sm font-semibold">সম্পাদনা</button>
+          <button id="btn-detail-delete" type="button" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-semibold">মুছুন</button>
+        </div>
+        <button id="btn-detail-print" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
+          এই পাতা প্রিন্ট করুন
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM DELETE MODAL -->
+  <div id="modal-confirm" class="no-print fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-4">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900">নিশ্চিত করুন</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-confirm-cancel" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50">না</button>
+        <button id="btn-confirm-ok" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">হ্যাঁ, মুছুন</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DOCUMENT VIEWER MODAL (JPG & PDF) -->
+  <div id="modal-doc-viewer" class="no-print fixed inset-0 z-[55] hidden items-center justify-center bg-slate-900/75 p-2 sm:p-4 backdrop-blur-[2px]">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-4 sm:px-5 py-3 bg-emerald-900 text-white flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 id="doc-viewer-title" class="text-sm sm:text-base font-bold truncate">ডকুমেন্ট প্রিভিউ</h3>
+          <p id="doc-viewer-meta" class="text-[11px] text-emerald-200 truncate"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-doc-viewer-print" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-emerald-900 hover:bg-emerald-50 text-xs sm:text-sm font-bold">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
+            প্রিন্ট
+          </button>
+          <a id="btn-doc-viewer-download" href="#" download="" class="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold border border-emerald-600/50">
+            ডাউনলোড
+          </a>
+          <button id="btn-close-doc-viewer" type="button" class="w-8 h-8 rounded-full hover:bg-emerald-800 flex items-center justify-center text-white text-lg">✕</button>
+        </div>
+      </div>
+      <div id="doc-viewer-body" class="flex-1 bg-slate-100 overflow-auto flex items-center justify-center p-2 sm:p-4"></div>
+    </div>
+  </div>
+
+  <!-- INSTALL GUIDE MODAL -->
+  <div id="modal-install" class="no-print fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-[2px]">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 bg-emerald-900 text-white flex items-center justify-between">
+        <h3 class="text-base font-bold">পিসি ও মোবাইলে ইনস্টল করুন</h3>
+        <button id="btn-close-install" type="button" class="w-8 h-8 rounded-full hover:bg-emerald-800 flex items-center justify-center text-white text-lg">✕</button>
+      </div>
+      <div class="p-5 space-y-4 text-sm text-slate-700 leading-relaxed">
+        <div id="install-prompt-box" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-emerald-900">এই ডিভাইসে সরাসরি ইনস্টল করা যাবে!</span>
+          <button id="btn-trigger-install" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0">এখনই ইনস্টল</button>
+        </div>
+        <div>
+          <p class="font-bold text-slate-900 mb-1">ডেস্কটপ / ল্যাপটপ (Windows / Mac):</p>
+          <p class="text-xs text-slate-600">Chrome বা Edge ব্রাউজারে অ্যাপটি খুলে অ্যাড্রেস বারের ডানদিকে থাকা <strong>ইনস্টল (⊕)</strong> আইকনে ক্লিক করুন, অথবা মেনু (⋮) → <strong>Install app / Cast, save and share → Install page as app</strong> নির্বাচন করুন।</p>
+        </div>
+        <div>
+          <p class="font-bold text-slate-900 mb-1">অ্যান্ড্রয়েড মোবাইল (Android Chrome):</p>
+          <p class="text-xs text-slate-600">Chrome ব্রাউজারে উপরের ডানদিকে <strong>⋮ মেনু</strong> → <strong>Add to Home screen / অ্যাপ ইনস্টল করুন</strong> ট্যাপ করুন। এরপর অ্যাপটি সাধারণ মোবাইল অ্যাপের মতো হোম স্ক্রিনে চলে আসবে।</p>
+        </div>
+        <div class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+          টিপস: PWA ইনস্টল ও অফলাইনে ব্যবহারের জন্য সাথে দেওয়া <strong>jomi_hisab_pwa.zip</strong> ফাইলটি আপনার কম্পিউটারে এক্সট্রাক্ট করে লোকাল সার্ভার অথবা যেকোনো ফ্রি হোস্টিং (যেমন Netlify Drop বা GitHub Pages) এ আপলোড করে খুলুন।
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRINTABLE AREAS (Hidden on screen, visible in print) -->
+  <div id="print-all-view" class="print-only p-2"></div>
+  <div id="print-single-view" class="print-only p-2"></div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="no-print fixed bottom-20 md:bottom-6 right-4 z-[70] space-y-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'jomi_hisab_records_v1';
+      const META_KEY = 'jomi_hisab_meta_v1';
+
+      // Sample SVG Noksha (placeholder schematic map for demo records only)
+      function makeDemoNokshaSvg(dagNo, mouza, areaText) {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" viewBox="0 0 600 360">
+          <rect width="600" height="360" fill="#fafaf5"/>
+          <g stroke="#cbd5e1" stroke-width="1" fill="none">
+            <line x1="0" y1="60" x2="600" y2="60"/><line x1="0" y1="120" x2="600" y2="120"/>
+            <line x1="0" y1="180" x2="600" y2="180"/><line x1="0" y1="240" x2="600" y2="240"/>
+            <line x1="0" y1="300" x2="600" y2="300"/>
+            <line x1="100" y1="0" x2="100" y2="360"/><line x1="200" y1="0" x2="200" y2="360"/>
+            <line x1="300" y1="0" x2="300" y2="360"/><line x1="400" y1="0" x2="400" y2="360"/>
+            <line x1="500" y1="0" x2="500" y2="360"/>
+          </g>
+          <polygon points="70,80 210,70 220,170 90,190" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+          <polygon points="210,70 430,85 415,245 220,235" fill="#d1fae5" stroke="#065f46" stroke-width="3"/>
+          <polygon points="430,85 545,95 530,230 415,245" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+          <polygon points="100,255 415,245 420,305 110,310" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>
+          <text x="318" y="150" text-anchor="middle" font-family="sans-serif" font-size="22" font-weight="bold" fill="#065f46">দাগ নং: ${dagNo}</text>
+          <text x="318" y="178" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#047857">${areaText}</text>
+          <text x="260" y="285" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#334155">সড়ক / হালট (নমুনা চিত্র)</text>
+          <text x="300" y="34" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="#0f172a">নমুনা মৌজা নকশা — ${mouza}</text>
+          <text x="550" y="45" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="#334155">↑ উত্তর</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      }
+
+      const DEMO_RECORDS = [
+        {
+          id: 'demo-1',
+          mouza: 'সাভার (নমুনা)',
+          jlNo: '৪৫',
+          upazila: 'সাভার',
+          district: 'ঢাকা',
+          ownerName: 'রেজাউল করিম',
+          khatianType: 'নামজারি',
+          khatianNo: '১২৪৫',
+          dagNo: '৫৬৭',
+          landClass: 'ভিটা / বাড়ি',
+          totalArea: 33.0,
+          sharePct: 50,
+          currentStatus: 'নিষ্কণ্টক (দখলে)',
+          khajnaStatus: 'পরিশোধিত',
+          lastPaidYear: '১৪৩২ বঙ্গাব্দ',
+          dakhilaNo: 'DEMO-2026-01',
+          annualTax: 450,
+          dueAmount: 0,
+          notes: 'এটি একটি নমুনা রেকর্ড। আপনার আসল ফাইল ইমপোর্ট করে বা সম্পাদনা করে পরিবর্তন করুন।',
+          nokshaData: makeDemoNokshaSvg('৫৬৭', 'সাভার (নমুনা)', 'মোট ৩৩ শতক | নিজ অংশ ৫০%')
+        },
+        {
+          id: 'demo-2',
+          mouza: 'আশুলিয়া (নমুনা)',
+          jlNo: '১২',
+          upazila: 'সাভার',
+          district: 'ঢাকা',
+          ownerName: 'রেজাউল করিম',
+          khatianType: 'বিএস/বিআরএস',
+          khatianNo: '৮৯২',
+          dagNo: '৩২১',
+          landClass: 'নাল / আবাদি',
+          totalArea: 50.0,
+          sharePct: 100,
+          currentStatus: 'ইজারা / বর্গা',
+          khajnaStatus: 'বকেয়া',
+          lastPaidYear: '১৪৩০ বঙ্গাব্দ',
+          dakhilaNo: 'DEMO-2024-09',
+          annualTax: 300,
+          dueAmount: 600,
+          notes: 'নমুনা রেকর্ড: বকেয়া খাজনা পরিশোধের জন্য চিহ্নিত।',
+          nokshaData: makeDemoNokshaSvg('৩২১', 'আশুলিয়া (নমুনা)', 'মোট ৫০ শতক | নিজ অংশ ১০০%')
+        },
+        {
+          id: 'demo-3',
+          mouza: 'ধামরাই (নমুনা)',
+          jlNo: '৭৮',
+          upazila: 'ধামরাই',
+          district: 'ঢাকা',
+          ownerName: 'রেজাউল করিম ও অন্যান্য',
+          khatianType: 'আরএস',
+          khatianNo: '৪১০',
+          dagNo: '১০৪২',
+          landClass: 'বাগান / চালা',
+          totalArea: 40.0,
+          sharePct: 25,
+          currentStatus: 'বিরোধপূর্ণ',
+          khajnaStatus: 'আংশিক পরিশোধিত',
+          lastPaidYear: '১৪৩১ বঙ্গাব্দ',
+          dakhilaNo: 'DEMO-2025-14',
+          annualTax: 250,
+          dueAmount: 250,
+          notes: 'নমুনা রেকর্ড: সীমানা পুনর্নির্ধারণ প্রয়োজন।',
+          nokshaData: ''
+        }
+      ];
+
+      let state = {
+        records: [],
+        isDemo: false,
+        lastUpdated: new Date().toISOString(),
+        activeTab: 'dashboard',
+        currentDetailId: null,
+        editingNokshaData: '',
+        confirmCallback: null,
+        docs: [],
+        activeDoc: null,
+        activeFolder: 'ALL'
+      };
+
+      // Safe localStorage helpers
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const metaRaw = localStorage.getItem(META_KEY);
+          if (raw) {
+            state.records = JSON.parse(raw);
+            const meta = metaRaw ? JSON.parse(metaRaw) : {};
+            state.isDemo = Boolean(meta.isDemo);
+            state.lastUpdated = meta.lastUpdated || new Date().toISOString();
+          } else {
+            state.records = JSON.parse(JSON.stringify(DEMO_RECORDS));
+            state.isDemo = true;
+            saveState();
+          }
+        } catch (e) {
+          state.records = JSON.parse(JSON.stringify(DEMO_RECORDS));
+          state.isDemo = true;
+        }
+      }
+
+      function saveState() {
+        state.lastUpdated = new Date().toISOString();
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.records));
+          localStorage.setItem(META_KEY, JSON.stringify({
+            isDemo: state.isDemo,
+            lastUpdated: state.lastUpdated
+          }));
+        } catch (e) {
+          showToast('সতর্কতা: ব্রাউজার স্টোরেজে সংরক্ষণ করা যায়নি। JSON ব্যাকআপ নিন।', 'error');
+        }
+      }
+
+      // Utilities
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function toNum(v, fallback = 0) {
+        const n = parseFloat(v);
+        return Number.isFinite(n) ? n : fallback;
+      }
+
+      function calcOwnArea(r) {
+        return (toNum(r.totalArea, 0) * toNum(r.sharePct, 100)) / 100;
+      }
+
+      function fmtNum(n, digits = 2) {
+        const val = Number.isFinite(n) ? n : 0;
+        return val.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+      }
+
+      function fmtInt(n) {
+        const val = Number.isFinite(n) ? Math.round(n) : 0;
+        return val.toLocaleString('en-US');
+      }
+
+      function statusBadgeClass(status) {
+        if (!status) return 'bg-slate-100 text-slate-700';
+        if (status.includes('নিষ্কণ্টক')) return 'bg-emerald-100 text-emerald-800 border border-emerald-200';
+        if (status.includes('ইজারা') || status.includes('বর্গা')) return 'bg-sky-100 text-sky-800 border border-sky-200';
+        if (status.includes('বিরোধ')) return 'bg-amber-100 text-amber-800 border border-amber-200';
+        if (status.includes('মামলা')) return 'bg-rose-100 text-rose-800 border border-rose-200';
+        if (status.includes('বিক্রীত')) return 'bg-slate-200 text-slate-700 border border-slate-300';
+        return 'bg-slate-100 text-slate-700';
+      }
+
+      function khajnaBadgeClass(status) {
+        if (status === 'পরিশোধিত') return 'bg-emerald-100 text-emerald-800 border border-emerald-200';
+        if (status === 'বকেয়া') return 'bg-rose-100 text-rose-800 border border-rose-200';
+        if (status === 'আংশিক পরিশোধিত') return 'bg-amber-100 text-amber-800 border border-amber-200';
+        return 'bg-slate-100 text-slate-700';
+      }
+
+      function showToast(msg, type = 'success') {
+        const wrap = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const color = type === 'error' ? 'bg-rose-700 text-white' : (type === 'info' ? 'bg-slate-800 text-white' : 'bg-emerald-800 text-white');
+        el.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium ${color}`;
+        el.textContent = msg;
+        wrap.appendChild(el);
+        setTimeout(() => { el.remove(); }, 3400);
+      }
+
+      function openConfirm(title, message, onOk) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        state.confirmCallback = onOk;
+        const m = document.getElementById('modal-confirm');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        const m = document.getElementById('modal-confirm');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        state.confirmCallback = null;
+      }
+
+      // Filtering
+      function getFilteredRecords() {
+        const q = (document.getElementById('filter-search')?.value || '').trim().toLowerCase();
+        const t = document.getElementById('filter-type')?.value || '';
+        const s = document.getElementById('filter-status')?.value || '';
+        const k = document.getElementById('filter-khajna')?.value || '';
+
+        return state.records.filter(r => {
+          if (t && r.khatianType !== t) return false;
+          if (s && r.currentStatus !== s) return false;
+          if (k && r.khajnaStatus !== k) return false;
+          if (q) {
+            const hay = `${r.mouza} ${r.jlNo} ${r.upazila} ${r.district} ${r.khatianNo} ${r.khatianType} ${r.dagNo} ${r.ownerName} ${r.landClass} ${r.notes}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      // Tab Switching
+      function switchTab(tab) {
+        state.activeTab = tab;
+        document.querySelectorAll('.tab-panel').forEach(p => {
+          p.classList.toggle('hidden', p.id !== `tab-${tab}`);
+        });
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const active = b.dataset.tab === tab;
+          b.classList.toggle('border-white', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('bg-emerald-800/60', active);
+          b.classList.toggle('border-transparent', !active);
+          b.classList.toggle('text-emerald-200', !active);
+        });
+        document.querySelectorAll('.m-tab-btn').forEach(b => {
+          const active = b.dataset.tab === tab;
+          b.classList.toggle('text-emerald-800', active);
+          b.classList.toggle('font-bold', active);
+          b.classList.toggle('text-slate-500', !active);
+        });
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      // Render All
+      function renderAll() {
+        document.getElementById('demo-banner').classList.toggle('hidden', !state.isDemo || state.records.length === 0);
+        renderDashboard();
+        renderRecords();
+        renderNokshaGallery();
+        renderKhajna();
+      }
+
+      function renderDashboard() {
+        const totalDag = state.records.length;
+        const uniqueKhatians = new Set(state.records.map(r => `${r.mouza}|${r.khatianType}|${r.khatianNo}`)).size;
+        const totalOwnDecimal = state.records.reduce((acc, r) => acc + calcOwnArea(r), 0);
+        const totalDue = state.records.reduce((acc, r) => acc + toNum(r.dueAmount, 0), 0);
+        const nokshaCount = state.records.filter(r => Boolean(r.nokshaData)).length;
+
+        const kpiGrid = document.getElementById('kpi-grid');
+        kpiGrid.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">নিজ অংশের মোট জমি</p>
+            <p class="text-xl sm:text-2xl font-bold text-emerald-800 mt-1 bn-num">${fmtNum(totalOwnDecimal, 2)} <span class="text-xs font-semibold text-slate-500">শতাংশ</span></p>
+            <p class="text-[11px] text-slate-500 mt-1 bn-num">${fmtNum(totalOwnDecimal / 1.65, 2)} কাঠা</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">মোট খতিয়ান ও দাগ</p>
+            <p class="text-xl sm:text-2xl font-bold text-slate-900 mt-1 bn-num">${fmtInt(uniqueKhatians)} <span class="text-xs font-semibold text-slate-500">খতিয়ান</span></p>
+            <p class="text-[11px] text-slate-500 mt-1 bn-num">${fmtInt(totalDag)} টি দাগ</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">মোট বকেয়া খাজনা</p>
+            <p class="text-xl sm:text-2xl font-bold ${totalDue > 0 ? 'text-rose-700' : 'text-emerald-700'} mt-1 bn-num">৳ ${fmtInt(totalDue)}</p>
+            <p class="text-[11px] text-slate-500 mt-1">${totalDue > 0 ? 'পরিশোধযোগ্য বকেয়া রয়েছে' : 'কোনো বকেয়া নেই'}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">সংরক্ষিত নকশা</p>
+            <p class="text-xl sm:text-2xl font-bold text-slate-900 mt-1 bn-num">${fmtInt(nokshaCount)} <span class="text-xs font-semibold text-slate-500">/ ${fmtInt(totalDag)}</span></p>
+            <p class="text-[11px] text-slate-500 mt-1">নকশা / মৌজা ম্যাপ সংযুক্ত</p>
+          </div>
+        `;
+
+        // Unit breakdown
+        document.getElementById('unit-breakdown').innerHTML = `
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-600">শতাংশ (Decimal)</span><span class="font-bold bn-num">${fmtNum(totalOwnDecimal, 2)}</span></div>
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-600">কাঠা (Katha)</span><span class="font-bold bn-num">${fmtNum(totalOwnDecimal / 1.65, 2)}</span></div>
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-600">বিঘা (Bigha)</span><span class="font-bold bn-num">${fmtNum(totalOwnDecimal / 33, 3)}</span></div>
+          <div class="flex justify-between py-1.5"><span class="text-slate-600">একর (Acre)</span><span class="font-bold bn-num">${fmtNum(totalOwnDecimal / 100, 3)}</span></div>
+        `;
+
+        // Status breakdown
+        const statusCounts = {};
+        state.records.forEach(r => {
+          const k = r.currentStatus || 'অনির্ধারিত';
+          statusCounts[k] = (statusCounts[k] || 0) + 1;
+        });
+        const statusEntries = Object.entries(statusCounts);
+        document.getElementById('status-breakdown').innerHTML = statusEntries.length
+          ? statusEntries.map(([st, cnt]) => {
+              const pct = totalDag ? Math.round((cnt / totalDag) * 100) : 0;
+              return `
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="font-medium text-slate-700">${escapeHtml(st)}</span>
+                    <span class="font-bold bn-num">${fmtInt(cnt)} টি (${pct}%)</span>
+                  </div>
+                  <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full bg-emerald-600 rounded-full" style="width:${pct}%"></div>
+                  </div>
+                </div>`;
+            }).join('')
+          : `<p class="text-slate-400 text-xs">কোনো রেকর্ড নেই।</p>`;
+
+        // Last updated
+        const dt = new Date(state.lastUpdated);
+        document.getElementById('last-updated-text').textContent = `সর্বশেষ হালনাগাদ: ${dt.toLocaleDateString('bn-BD')} ${dt.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}`;
+
+        // Recent records
+        const recent = state.records.slice(0, 5);
+        document.getElementById('dashboard-recent').innerHTML = recent.length
+          ? recent.map(r => `
+              <div class="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50 cursor-pointer" data-detail-id="${escapeHtml(r.id)}">
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(r.mouza)} — খতিয়ান: ${escapeHtml(r.khatianNo)} (${escapeHtml(r.khatianType)})</p>
+                  <p class="text-xs text-slate-500">দাগ: ${escapeHtml(r.dagNo)} · ${escapeHtml(r.landClass)} · নিজ অংশ: <strong class="text-emerald-700 bn-num">${fmtNum(calcOwnArea(r), 2)} শতক (${toNum(r.sharePct, 100)}%)</strong></p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusBadgeClass(r.currentStatus)}">${escapeHtml(r.currentStatus)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${khajnaBadgeClass(r.khajnaStatus)}">${escapeHtml(r.khajnaStatus)}</span>
+                </div>
+              </div>
+            `).join('')
+          : `<div class="p-8 text-center text-sm text-slate-400">এখনো কোনো জমির তথ্য যোগ করা হয়নি। উপরের "নতুন জমি" বাটনে ক্লিক করে শুরু করুন।</div>`;
+      }
+
+      function renderRecords() {
+        const list = getFilteredRecords();
+        const totalOwn = list.reduce((acc, r) => acc + calcOwnArea(r), 0);
+        document.getElementById('records-count-summary').textContent =
+          `প্রদর্শিত: ${fmtInt(list.length)}টি দাগ · নিজ অংশের মোট জমি: ${fmtNum(totalOwn, 2)} শতাংশ (${fmtNum(totalOwn / 1.65, 2)} কাঠা)`;
+
+        // Desktop table
+        const tbody = document.getElementById('records-table-body');
+        tbody.innerHTML = list.length
+          ? list.map(r => `
+              <tr class="hover:bg-emerald-50/40 transition">
+                <td class="px-4 py-3">
+                  <div class="font-bold text-slate-900">${escapeHtml(r.mouza)}</div>
+                  <div class="text-xs text-slate-500">জেএল: ${escapeHtml(r.jlNo || '-')} · ${escapeHtml(r.upazila || '')}</div>
+                </td>
+                <td class="px-4 py-3">
+                  <div class="font-semibold text-slate-800">${escapeHtml(r.khatianNo)}</div>
+                  <div class="text-xs text-slate-500">${escapeHtml(r.khatianType)}</div>
+                </td>
+                <td class="px-4 py-3">
+                  <div class="font-semibold text-slate-800">${escapeHtml(r.dagNo)}</div>
+                  <div class="text-xs text-slate-500">${escapeHtml(r.landClass || '-')}</div>
+                </td>
+                <td class="px-4 py-3 text-right bn-num font-medium">${fmtNum(toNum(r.totalArea, 0), 2)} শতক</td>
+                <td class="px-4 py-3 text-right bn-num">
+                  <div class="font-bold text-emerald-800">${fmtNum(calcOwnArea(r), 2)} শতক</div>
+                  <div class="text-xs text-slate-500">${fmtNum(toNum(r.sharePct, 100), 1)}% অংশ</div>
+                </td>
+                <td class="px-4 py-3"><span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadgeClass(r.currentStatus)}">${escapeHtml(r.currentStatus)}</span></td>
+                <td class="px-4 py-3">
+                  <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${khajnaBadgeClass(r.khajnaStatus)}">${escapeHtml(r.khajnaStatus)}</span>
+                  ${toNum(r.dueAmount, 0) > 0 ? `<div class="text-[11px] text-rose-700 font-semibold mt-0.5 bn-num">বকেয়া ৳${fmtInt(r.dueAmount)}</div>` : ''}
+                </td>
+                <td class="px-4 py-3 text-center">
+                  ${r.nokshaData
+                    ? `<button type="button" data-detail-id="${escapeHtml(r.id)}" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold">দেখুন</button>`
+                    : `<span class="text-xs text-slate-400">নেই</span>`}
+                </td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <button type="button" data-detail-id="${escapeHtml(r.id)}" class="px-2 py-1 rounded-lg text-emerald-700 hover:bg-emerald-50 text-xs font-semibold">বিস্তারিত</button>
+                  <button type="button" data-print-single="${escapeHtml(r.id)}" class="px-2 py-1 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-semibold">প্রিন্ট</button>
+                </td>
+              </tr>
+            `).join('')
+          : `<tr><td colspan="9" class="px-4 py-10 text-center text-slate-400">কোনো তথ্য পাওয়া যায়নি।</td></tr>`;
+
+        // Mobile / Tablet Cards
+        const cardList = document.getElementById('records-card-list');
+        cardList.innerHTML = list.length
+          ? list.map(r => `
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900">${escapeHtml(r.mouza)} <span class="text-xs font-normal text-slate-500">(জেএল: ${escapeHtml(r.jlNo || '-')})</span></h3>
+                    <p class="text-xs text-slate-600 mt-0.5">খতিয়ান: <strong>${escapeHtml(r.khatianNo)}</strong> (${escapeHtml(r.khatianType)}) · দাগ: <strong>${escapeHtml(r.dagNo)}</strong></p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${statusBadgeClass(r.currentStatus)}">${escapeHtml(r.currentStatus)}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 bg-slate-50 rounded-xl p-2.5 text-xs">
+                  <div>
+                    <span class="text-slate-500 block">নিজ অংশ (${fmtNum(toNum(r.sharePct, 100), 1)}%)</span>
+                    <strong class="text-emerald-800 text-sm bn-num">${fmtNum(calcOwnArea(r), 2)} শতাংশ</strong>
+                  </div>
+                  <div>
+                    <span class="text-slate-500 block">খাজনা স্ট্যাটাস</span>
+                    <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold ${khajnaBadgeClass(r.khajnaStatus)}">${escapeHtml(r.khajnaStatus)}</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between pt-1">
+                  <span class="text-xs text-slate-500">${r.nokshaData ? 'নকশা সংযুক্ত আছে' : 'নকশা সংযুক্ত নেই'}</span>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" data-detail-id="${escapeHtml(r.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-semibold">বিস্তারিত</button>
+                    <button type="button" data-print-single="${escapeHtml(r.id)}" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">প্রিন্ট</button>
+                  </div>
+                </div>
+              </div>
+            `).join('')
+          : `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-400">কোনো তথ্য পাওয়া যায়নি।</div>`;
+      }
+
+      function formatFileSize(bytes) {
+        if (!bytes) return '';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      function isPdfData(url, type) {
+        if (type === 'application/pdf') return true;
+        return typeof url === 'string' && url.startsWith('data:application/pdf');
+      }
+
+      function getFolderLabel(relPath) {
+        const clean = String(relPath || '').replace(/\\/g, '/');
+        const parts = clean.split('/').filter(Boolean);
+        if (parts.length <= 1) return 'মূল ফোল্ডার';
+        if (parts.length === 2) return parts[0];
+        return parts.slice(1, -1).join(' / ');
+      }
+
+      function renderNokshaGallery() {
+        const docsWrap = document.getElementById('uploaded-docs-wrap');
+        const docsGrid = document.getElementById('uploaded-docs-grid');
+        const countEl = document.getElementById('docs-count-summary');
+        const withNoksha = state.records.filter(r => Boolean(r.nokshaData));
+        countEl.textContent = `মোট ${fmtInt(state.docs.length)}টি আপলোডকৃত JPG/PDF ফাইল · ${fmtInt(withNoksha.length)}টি দাগে সংযুক্ত নকশা`;
+
+        const filterBar = document.getElementById('folder-filter-bar');
+        if (state.docs.length > 0) {
+          docsWrap.classList.remove('hidden');
+
+          // Group by subfolder
+          const groups = new Map();
+          state.docs.forEach(d => {
+            const fName = d.folder || 'মূল ফোল্ডার';
+            if (!groups.has(fName)) groups.set(fName, []);
+            groups.get(fName).push(d);
+          });
+          const folderNames = Array.from(groups.keys()).sort((a, b) => a.localeCompare(b, 'bn'));
+          if (state.activeFolder !== 'ALL' && !groups.has(state.activeFolder)) {
+            state.activeFolder = 'ALL';
+          }
+
+          filterBar.innerHTML = [
+            `<button type="button" data-folder-filter="ALL" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition ${state.activeFolder === 'ALL' ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">সকল ফোল্ডার (${fmtInt(state.docs.length)})</button>`,
+            ...folderNames.map(fn => `<button type="button" data-folder-filter="${escapeHtml(fn)}" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition ${state.activeFolder === fn ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${escapeHtml(fn)} (${fmtInt(groups.get(fn).length)})</button>`)
+          ].join('');
+
+          const visibleFolders = state.activeFolder === 'ALL' ? folderNames : [state.activeFolder];
+          docsGrid.innerHTML = visibleFolders.map(fn => {
+            const items = groups.get(fn) || [];
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-4 py-3 bg-emerald-50/70 border-b border-emerald-100 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <svg class="w-5 h-5 text-emerald-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
+                    <h4 class="text-sm font-bold text-emerald-950 truncate">${escapeHtml(fn)}</h4>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-800 text-[11px] font-bold shrink-0">${fmtInt(items.length)}টি ফাইল</span>
+                </div>
+                <div class="p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  ${items.map(d => `
+                    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col">
+                      <div class="aspect-[16/10] bg-slate-100 border-b border-slate-200 overflow-hidden cursor-pointer flex items-center justify-center" data-view-doc="${escapeHtml(d.id)}">
+                        ${d.isPdf
+                          ? `<div class="text-center p-3">
+                              <div class="w-12 h-12 mx-auto rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-xs border border-rose-200">PDF</div>
+                              <p class="text-[11px] text-slate-600 mt-1.5 font-medium">ক্লিক করে PDF দেখুন</p>
+                            </div>`
+                          : `<img src="${d.url}" alt="${escapeHtml(d.name)}" class="w-full h-full object-contain hover:scale-[1.03] transition" />`}
+                      </div>
+                      <div class="p-3 space-y-2">
+                        <div class="min-w-0">
+                          <p class="text-xs sm:text-sm font-bold text-slate-900 truncate" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</p>
+                          <p class="text-[11px] text-slate-500">${d.isPdf ? 'PDF ডকুমেন্ট' : 'JPG/ছবি'} · ${escapeHtml(formatFileSize(d.size))}</p>
+                        </div>
+                        <div class="flex items-center justify-between gap-1.5 pt-0.5">
+                          <div class="flex items-center gap-1.5">
+                            <button type="button" data-view-doc="${escapeHtml(d.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">দেখুন</button>
+                            <button type="button" data-print-doc="${escapeHtml(d.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold">প্রিন্ট</button>
+                          </div>
+                          <button type="button" data-remove-doc="${escapeHtml(d.id)}" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold">মুছুন</button>
+                        </div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>`;
+          }).join('');
+        } else {
+          docsWrap.classList.add('hidden');
+          filterBar.innerHTML = '';
+          docsGrid.innerHTML = '';
+        }
+
+        const grid = document.getElementById('noksha-grid');
+        grid.innerHTML = withNoksha.length
+          ? withNoksha.map(r => {
+              const pdf = isPdfData(r.nokshaData);
+              return `
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                <div class="aspect-[16/10] bg-slate-100 border-b border-slate-200 overflow-hidden cursor-pointer flex items-center justify-center" data-detail-id="${escapeHtml(r.id)}">
+                  ${pdf
+                    ? `<div class="text-center p-4"><div class="w-12 h-12 mx-auto rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-xs border border-rose-200">PDF</div><p class="text-xs text-slate-500 mt-1.5">সংযুক্ত PDF ফাইল</p></div>`
+                    : `<img src="${r.nokshaData}" alt="নকশা ${escapeHtml(r.dagNo)}" class="w-full h-full object-contain hover:scale-[1.03] transition" />`}
+                </div>
+                <div class="p-3.5 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(r.mouza)} — দাগ ${escapeHtml(r.dagNo)}</p>
+                    <p class="text-xs text-slate-500">খতিয়ান: ${escapeHtml(r.khatianNo)} (${escapeHtml(r.khatianType)})</p>
+                  </div>
+                  <button type="button" data-print-single="${escapeHtml(r.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold shrink-0">প্রিন্ট</button>
+                </div>
+              </div>`;
+            }).join('')
+          : `<div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+              <p class="text-sm font-semibold text-slate-700">এখনো কোনো নকশা বা মৌজা ম্যাপ আপলোড করা হয়নি।</p>
+              <p class="text-xs text-slate-500 mt-1">উপরের বাটন থেকে ফোল্ডারের সব JPG ও PDF একসাথে যুক্ত করুন।</p>
+            </div>`;
+      }
+
+      // IndexedDB helper for permanent JPG/PDF storage (survives reloads & restarts)
+      const DOCS_DB_NAME = 'jomi_hisab_docs_db';
+      const DOCS_STORE = 'files';
+
+      function openDocsDB() {
+        return new Promise((resolve, reject) => {
+          if (typeof indexedDB === 'undefined') return reject(new Error('IndexedDB unavailable'));
+          const req = indexedDB.open(DOCS_DB_NAME, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(DOCS_STORE)) {
+              db.createObjectStore(DOCS_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveDocToDB(record) {
+        try {
+          const db = await openDocsDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(DOCS_STORE, 'readwrite');
+            tx.objectStore(DOCS_STORE).put(record);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          db.close();
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      async function deleteDocFromDB(id) {
+        try {
+          const db = await openDocsDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(DOCS_STORE, 'readwrite');
+            tx.objectStore(DOCS_STORE).delete(id);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          db.close();
+        } catch (e) {}
+      }
+
+      async function clearAllDocsFromDB() {
+        try {
+          const db = await openDocsDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(DOCS_STORE, 'readwrite');
+            tx.objectStore(DOCS_STORE).clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          db.close();
+        } catch (e) {}
+      }
+
+      async function loadDocsFromDB() {
+        try {
+          const db = await openDocsDB();
+          const items = await new Promise((resolve, reject) => {
+            const tx = db.transaction(DOCS_STORE, 'readonly');
+            const req = tx.objectStore(DOCS_STORE).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error);
+          });
+          db.close();
+          state.docs = items.map(it => ({
+            id: it.id,
+            name: it.name,
+            size: it.size,
+            isPdf: it.isPdf,
+            path: it.path,
+            folder: it.folder || getFolderLabel(it.path),
+            url: it.blob ? URL.createObjectURL(it.blob) : ''
+          })).filter(it => Boolean(it.url));
+          renderNokshaGallery();
+        } catch (e) {
+          // Graceful fallback in restricted previews
+        }
+      }
+
+      async function addUploadedFiles(fileList) {
+        const files = Array.from(fileList || []).filter(f => {
+          const ext = f.name.toLowerCase();
+          return ext.endsWith('.jpg') || ext.endsWith('.jpeg') || ext.endsWith('.png') || ext.endsWith('.pdf') || f.type.startsWith('image/') || f.type === 'application/pdf';
+        });
+        if (!files.length) {
+          showToast('নির্বাচিত ফোল্ডার/তালিকায় কোনো JPG, PNG বা PDF ফাইল পাওয়া যায়নি।', 'info');
+          return;
+        }
+        let addedCount = 0;
+        let savedCount = 0;
+        for (let idx = 0; idx < files.length; idx++) {
+          const f = files[idx];
+          const rel = f.webkitRelativePath || f.name;
+          const dup = state.docs.find(d => d.path === rel && d.size === f.size);
+          if (dup) continue;
+          const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+          const id = `doc-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+          const folder = getFolderLabel(rel);
+          const url = URL.createObjectURL(f);
+          state.docs.push({ id, name: f.name, size: f.size, isPdf, url, path: rel, folder });
+          addedCount++;
+          const ok = await saveDocToDB({ id, name: f.name, size: f.size, isPdf, path: rel, folder, blob: f });
+          if (ok) savedCount++;
+        }
+        state.activeFolder = 'ALL';
+        renderNokshaGallery();
+        if (addedCount === 0) {
+          showToast('এই ফাইলগুলো আগে থেকেই সেভ করা আছে।', 'info');
+        } else if (savedCount > 0) {
+          showToast(`${addedCount}টি ফাইল স্থায়ীভাবে সেভ হয়েছে—আবার খুললেও থাকবে!`);
+        } else {
+          showToast(`${addedCount}টি ফাইল যুক্ত হয়েছে (এই প্রিভিউতে স্থায়ী স্টোরেজ বন্ধ থাকতে পারে)।`, 'info');
+        }
+      }
+
+      async function renderPdfWithPdfJs(docObj, container) {
+        container.innerHTML = `<div class="p-6 text-center text-sm text-slate-600">PDF লোড হচ্ছে...</div>`;
+        try {
+          if (typeof pdfjsLib === 'undefined') throw new Error('PDF.js লোড হয়নি');
+          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          const resp = await fetch(docObj.url);
+          const buf = await resp.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          document.getElementById('doc-viewer-meta').textContent = `PDF ডকুমেন্ট · মোট ${fmtInt(pdf.numPages)} পাতা`;
+          container.innerHTML = '';
+          const wrap = document.createElement('div');
+          wrap.id = 'pdf-canvas-wrap';
+          wrap.className = 'w-full max-w-3xl mx-auto space-y-4 py-2';
+          container.appendChild(wrap);
+
+          for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+            const page = await pdf.getPage(pageNum);
+            const baseViewport = page.getViewport({ scale: 1 });
+            const targetWidth = Math.min(window.innerWidth - 36, 860);
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const scale = (targetWidth / baseViewport.width) * dpr;
+            const viewport = page.getViewport({ scale });
+
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-lg shadow border border-slate-200 overflow-hidden';
+            const canvas = document.createElement('canvas');
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            canvas.className = 'w-full h-auto block';
+            card.appendChild(canvas);
+
+            const label = document.createElement('div');
+            label.className = 'px-3 py-1 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 text-center';
+            label.textContent = `পাতা ${pageNum} / ${pdf.numPages}`;
+            card.appendChild(label);
+
+            wrap.appendChild(card);
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+          }
+        } catch (err) {
+          container.innerHTML = `
+            <div class="p-6 text-center space-y-3">
+              <p class="text-sm text-rose-700 font-semibold">PDF প্রিভিউ লোড করা যায়নি।</p>
+              <p class="text-xs text-slate-500">ইন্টারনেট সংযোগ চালু আছে কি না দেখুন অথবা নিচের বাটন থেকে ডাউনলোড করে খুলুন।</p>
+              <a href="${docObj.url}" download="${escapeHtml(docObj.name || 'document.pdf')}" class="inline-block px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">PDF ডাউনলোড করে খুলুন</a>
+            </div>`;
+        }
+      }
+
+      function openDocViewer(docObj) {
+        if (!docObj) return;
+        state.activeDoc = docObj;
+        document.getElementById('doc-viewer-title').textContent = docObj.name || 'ডকুমেন্ট প্রিভিউ';
+        document.getElementById('doc-viewer-meta').textContent = docObj.isPdf ? 'PDF ডকুমেন্ট' : 'ছবি (JPG/PNG)';
+        const dl = document.getElementById('btn-doc-viewer-download');
+        dl.href = docObj.url;
+        dl.download = docObj.name || (docObj.isPdf ? 'document.pdf' : 'image.jpg');
+
+        const body = document.getElementById('doc-viewer-body');
+        const m = document.getElementById('modal-doc-viewer');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+
+        if (docObj.isPdf) {
+          body.classList.remove('items-center');
+          body.classList.add('items-start');
+          renderPdfWithPdfJs(docObj, body);
+        } else {
+          body.classList.add('items-center');
+          body.classList.remove('items-start');
+          body.innerHTML = `<img src="${docObj.url}" alt="${escapeHtml(docObj.name)}" class="max-w-full max-h-full object-contain rounded-lg shadow bg-white" />`;
+        }
+      }
+
+      function closeDocViewer() {
+        const m = document.getElementById('modal-doc-viewer');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        document.getElementById('doc-viewer-body').innerHTML = '';
+        state.activeDoc = null;
+      }
+
+      function printDoc(docObj) {
+        if (!docObj) return;
+        if (docObj.isPdf) {
+          const wrap = document.getElementById('pdf-canvas-wrap');
+          if (wrap && state.activeDoc && state.activeDoc.id === docObj.id) {
+            const canvases = Array.from(wrap.querySelectorAll('canvas'));
+            if (canvases.length > 0) {
+              document.body.classList.add('print-mode-single');
+              document.getElementById('print-single-view').innerHTML = canvases.map(cv =>
+                `<div style="page-break-after:always; text-align:center;"><img src="${cv.toDataURL('image/jpeg', 0.92)}" style="max-width:100%; max-height:95vh; object-fit:contain;" /></div>`
+              ).join('');
+              window.print();
+              setTimeout(() => document.body.classList.remove('print-mode-single'), 400);
+              return;
+            }
+          }
+          openDocViewer(docObj);
+          showToast('PDF পাতাগুলো লোড হলে উপরের প্রিন্ট বাটনে চাপুন।', 'info');
+          return;
+        }
+        document.body.classList.add('print-mode-single');
+        document.getElementById('print-single-view').innerHTML = `
+          <div style="text-align:center;">
+            <h2 style="font-size:13pt; margin:0 0 10px 0;">${escapeHtml(docObj.name)}</h2>
+            <img src="${docObj.url}" alt="${escapeHtml(docObj.name)}" style="max-width:100%; max-height:92vh; object-fit:contain; margin:0 auto;" />
+          </div>
+        `;
+        window.print();
+        setTimeout(() => document.body.classList.remove('print-mode-single'), 300);
+      }
+
+      function renderKhajna() {
+        const paidCount = state.records.filter(r => r.khajnaStatus === 'পরিশোধিত').length;
+        const totalAnnual = state.records.reduce((a, r) => a + toNum(r.annualTax, 0), 0);
+        const totalDue = state.records.reduce((a, r) => a + toNum(r.dueAmount, 0), 0);
+
+        document.getElementById('khajna-summary-cards').innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">মোট বার্ষিক খাজনা</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1 bn-num">৳ ${fmtInt(totalAnnual)}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">মোট বকেয়া খাজনা</p>
+            <p class="text-2xl font-bold ${totalDue > 0 ? 'text-rose-700' : 'text-emerald-700'} mt-1 bn-num">৳ ${fmtInt(totalDue)}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">হালনাগাদ পরিশোধিত</p>
+            <p class="text-2xl font-bold text-emerald-700 mt-1 bn-num">${fmtInt(paidCount)} / ${fmtInt(state.records.length)}</p>
+          </div>
+        `;
+
+        const tbody = document.getElementById('khajna-table-body');
+        tbody.innerHTML = state.records.length
+          ? state.records.map(r => `
+              <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3">
+                  <div class="font-bold text-slate-900">${escapeHtml(r.mouza)}</div>
+                  <div class="text-xs text-slate-500">খতিয়ান ${escapeHtml(r.khatianNo)} · দাগ ${escapeHtml(r.dagNo)}</div>
+                </td>
+                <td class="px-4 py-3 text-slate-700">${escapeHtml(r.ownerName || '-')}</td>
+                <td class="px-4 py-3 text-slate-700">${escapeHtml(r.lastPaidYear || '-')}</td>
+                <td class="px-4 py-3 text-xs font-mono text-slate-600">${escapeHtml(r.dakhilaNo || '-')}</td>
+                <td class="px-4 py-3 text-right bn-num">৳ ${fmtInt(r.annualTax)}</td>
+                <td class="px-4 py-3 text-right bn-num font-bold ${toNum(r.dueAmount, 0) > 0 ? 'text-rose-700' : 'text-emerald-700'}">৳ ${fmtInt(r.dueAmount)}</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${khajnaBadgeClass(r.khajnaStatus)}">${escapeHtml(r.khajnaStatus)}</span></td>
+                <td class="px-4 py-3 text-right">
+                  <button type="button" data-print-single="${escapeHtml(r.id)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">প্রিন্ট</button>
+                </td>
+              </tr>
+            `).join('')
+          : `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">কোনো খাজনার তথ্য নেই।</td></tr>`;
+      }
+
+      // Form Modal
+      function updateOwnPreview() {
+        const total = toNum(document.getElementById('f-total-area').value, 0);
+        const pct = toNum(document.getElementById('f-share-pct').value, 100);
+        const own = (total * pct) / 100;
+        document.getElementById('f-own-preview').textContent = `${fmtNum(own, 2)} শতাংশ (${fmtNum(own / 1.65, 2)} কাঠা)`;
+      }
+
+      function openFormModal(record = null) {
+        const m = document.getElementById('modal-form');
+        document.getElementById('modal-form-title').textContent = record ? 'জমির তথ্য সম্পাদনা করুন' : 'নতুন জমি ও খতিয়ান যোগ করুন';
+        document.getElementById('f-id').value = record ? record.id : '';
+        document.getElementById('f-mouza').value = record ? record.mouza : '';
+        document.getElementById('f-jl').value = record ? record.jlNo : '';
+        document.getElementById('f-upazila').value = record ? record.upazila : '';
+        document.getElementById('f-district').value = record ? record.district : '';
+        document.getElementById('f-khatian-type').value = record ? record.khatianType : 'নামজারি';
+        document.getElementById('f-khatian-no').value = record ? record.khatianNo : '';
+        document.getElementById('f-dag-no').value = record ? record.dagNo : '';
+        document.getElementById('f-owner').value = record ? record.ownerName : '';
+        document.getElementById('f-class').value = record ? record.landClass : 'ভিটা / বাড়ি';
+        document.getElementById('f-total-area').value = record ? record.totalArea : '';
+        document.getElementById('f-share-pct').value = record ? record.sharePct : 100;
+        document.getElementById('f-status').value = record ? record.currentStatus : 'নিষ্কণ্টক (দখলে)';
+        document.getElementById('f-khajna-status').value = record ? record.khajnaStatus : 'পরিশোধিত';
+        document.getElementById('f-paid-year').value = record ? record.lastPaidYear : '';
+        document.getElementById('f-dakhila').value = record ? record.dakhilaNo : '';
+        document.getElementById('f-annual-tax').value = record ? record.annualTax : 0;
+        document.getElementById('f-due-amount').value = record ? record.dueAmount : 0;
+        document.getElementById('f-notes').value = record ? record.notes : '';
+
+        state.editingNokshaData = record ? (record.nokshaData || '') : '';
+        syncNokshaPreview('');
+        updateOwnPreview();
+
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+
+      function closeFormModal() {
+        const m = document.getElementById('modal-form');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        document.getElementById('f-noksha-file').value = '';
+      }
+
+      function syncNokshaPreview(nameText) {
+        const wrap = document.getElementById('f-noksha-preview-wrap');
+        const img = document.getElementById('f-noksha-preview');
+        const rm = document.getElementById('btn-remove-noksha');
+        const nm = document.getElementById('f-noksha-name');
+        if (state.editingNokshaData) {
+          const pdf = isPdfData(state.editingNokshaData);
+          img.classList.toggle('hidden', pdf);
+          if (!pdf) img.src = state.editingNokshaData;
+          wrap.classList.remove('hidden');
+          rm.classList.remove('hidden');
+          nm.textContent = nameText || (pdf ? 'PDF ফাইল সংযুক্ত আছে' : 'নকশা সংযুক্ত আছে');
+        } else {
+          img.src = '';
+          wrap.classList.add('hidden');
+          rm.classList.add('hidden');
+          nm.textContent = '';
+        }
+      }
+
+      // Detail Modal
+      function openDetailModal(id) {
+        const r = state.records.find(x => x.id === id);
+        if (!r) return;
+        state.currentDetailId = id;
+        const own = calcOwnArea(r);
+
+        document.getElementById('detail-content').innerHTML = `
+          <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100">
+            <div>
+              <h4 class="text-lg font-bold text-slate-900">${escapeHtml(r.mouza)} <span class="text-sm font-normal text-slate-500">(জেএল নং: ${escapeHtml(r.jlNo || '-')})</span></h4>
+              <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(r.upazila || '')}${r.district ? ', ' + escapeHtml(r.district) : ''}</p>
+            </div>
+            <div class="flex gap-1.5">
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${statusBadgeClass(r.currentStatus)}">${escapeHtml(r.currentStatus)}</span>
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${khajnaBadgeClass(r.khajnaStatus)}">${escapeHtml(r.khajnaStatus)}</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+            <div class="bg-slate-50 rounded-xl p-3">
+              <span class="text-[11px] text-slate-500 block">খতিয়ান নম্বর</span>
+              <strong class="text-slate-900">${escapeHtml(r.khatianNo)} (${escapeHtml(r.khatianType)})</strong>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-3">
+              <span class="text-[11px] text-slate-500 block">দাগ নম্বর ও শ্রেণি</span>
+              <strong class="text-slate-900">${escapeHtml(r.dagNo)} · ${escapeHtml(r.landClass || '-')}</strong>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-3">
+              <span class="text-[11px] text-slate-500 block">মালিক / ওয়ারিশ</span>
+              <strong class="text-slate-900">${escapeHtml(r.ownerName || '-')}</strong>
+            </div>
+            <div class="bg-emerald-50 rounded-xl p-3 border border-emerald-100">
+              <span class="text-[11px] text-emerald-700 block">দাগে মোট জমি</span>
+              <strong class="text-emerald-900 bn-num">${fmtNum(toNum(r.totalArea, 0), 2)} শতাংশ</strong>
+            </div>
+            <div class="bg-emerald-50 rounded-xl p-3 border border-emerald-100">
+              <span class="text-[11px] text-emerald-700 block">আপনার অংশ</span>
+              <strong class="text-emerald-900 bn-num">${fmtNum(toNum(r.sharePct, 100), 2)}%</strong>
+            </div>
+            <div class="bg-emerald-50 rounded-xl p-3 border border-emerald-100">
+              <span class="text-[11px] text-emerald-700 block">নিজ অংশের জমি</span>
+              <strong class="text-emerald-900 bn-num">${fmtNum(own, 2)} শতক (${fmtNum(own / 1.65, 2)} কাঠা)</strong>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div><span class="text-slate-500 block">সর্বশেষ পরিশোধের সন</span><strong>${escapeHtml(r.lastPaidYear || '-')}</strong></div>
+            <div><span class="text-slate-500 block">দাখিলা / রসিদ নং</span><strong class="font-mono">${escapeHtml(r.dakhilaNo || '-')}</strong></div>
+            <div><span class="text-slate-500 block">বার্ষিক কর</span><strong class="bn-num">৳ ${fmtInt(r.annualTax)}</strong></div>
+            <div><span class="text-slate-500 block">বকেয়া কর</span><strong class="bn-num ${toNum(r.dueAmount, 0) > 0 ? 'text-rose-700' : 'text-emerald-700'}">৳ ${fmtInt(r.dueAmount)}</strong></div>
+          </div>
+
+          ${r.notes ? `<div class="text-xs text-slate-700 bg-amber-50/70 border border-amber-200 rounded-xl p-3"><strong>মন্তব্য / নোট:</strong> ${escapeHtml(r.notes)}</div>` : ''}
+
+          <div>
+            <p class="text-xs font-bold text-slate-700 mb-2">সংযুক্ত নকশা / মৌজা ম্যাপ / PDF</p>
+            ${r.nokshaData
+              ? (isPdfData(r.nokshaData)
+                ? `<div class="rounded-xl border border-slate-200 bg-slate-50 p-4 flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold text-slate-700">একটি PDF ফাইল সংযুক্ত রয়েছে</span>
+                    <button type="button" data-view-record-pdf="${escapeHtml(r.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold">PDF দেখুন ও প্রিন্ট করুন</button>
+                  </div>`
+                : `<img src="${r.nokshaData}" alt="নকশা ${escapeHtml(r.dagNo)}" class="w-full max-h-80 object-contain rounded-xl border border-slate-200 bg-white" />`)
+              : `<div class="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-400">এই দাগের কোনো নকশা বা PDF সংযুক্ত করা হয়নি।</div>`}
+          </div>
+        `;
+
+        const m = document.getElementById('modal-detail');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+
+      function closeDetailModal() {
+        const m = document.getElementById('modal-detail');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        state.currentDetailId = null;
+      }
+
+      // Printing Functions
+      function printRecordsList(recordsToPrint, heading) {
+        document.body.classList.remove('print-mode-single');
+        const totalOwn = recordsToPrint.reduce((a, r) => a + calcOwnArea(r), 0);
+        const totalDue = recordsToPrint.reduce((a, r) => a + toNum(r.dueAmount, 0), 0);
+        const todayStr = new Date().toLocaleDateString('bn-BD');
+
+        document.getElementById('print-all-view').innerHTML = `
+          <div style="text-align:center; margin-bottom:14px;">
+            <h1 style="font-size:18pt; font-weight:bold; margin:0;">${escapeHtml(heading)}</h1>
+            <p style="font-size:10pt; margin:4px 0 0 0;">প্রিন্টের তারিখ: ${todayStr} | মোট দাগ: ${recordsToPrint.length} টি | নিজ অংশের মোট জমি: ${fmtNum(totalOwn, 2)} শতাংশ (${fmtNum(totalOwn / 1.65, 2)} কাঠা) | মোট বকেয়া খাজনা: ৳ ${fmtInt(totalDue)}</p>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>ক্রম</th>
+                <th>মৌজা ও জেএল</th>
+                <th>খতিয়ান (ধরন)</th>
+                <th>দাগ ও শ্রেণি</th>
+                <th>মালিক</th>
+                <th>মোট জমি (শতক)</th>
+                <th>অংশ (%)</th>
+                <th>নিজ জমি (শতক)</th>
+                <th>বর্তমান অবস্থা</th>
+                <th>খাজনা ও বকেয়া</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${recordsToPrint.map((r, i) => `
+                <tr>
+                  <td>${i + 1}</td>
+                  <td>${escapeHtml(r.mouza)} (${escapeHtml(r.jlNo || '-')})</td>
+                  <td>${escapeHtml(r.khatianNo)} (${escapeHtml(r.khatianType)})</td>
+                  <td>${escapeHtml(r.dagNo)} — ${escapeHtml(r.landClass || '-')}</td>
+                  <td>${escapeHtml(r.ownerName || '-')}</td>
+                  <td>${fmtNum(toNum(r.totalArea, 0), 2)}</td>
+                  <td>${fmtNum(toNum(r.sharePct, 100), 1)}%</td>
+                  <td><strong>${fmtNum(calcOwnArea(r), 2)}</strong></td>
+                  <td>${escapeHtml(r.currentStatus)}</td>
+                  <td>${escapeHtml(r.khajnaStatus)}${toNum(r.dueAmount, 0) > 0 ? ` (বকেয়া ৳${fmtInt(r.dueAmount)})` : ''}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <p style="font-size:8.5pt; color:#475569; margin-top:14px;">* ১ একর = ১০০ শতাংশ, ১ বিঘা = ৩৩ শতাংশ, ১ কাঠা = ১.৬৫ শতাংশ।</p>
+        `;
+
+        window.print();
+      }
+
+      function printSingleRecord(id) {
+        const r = state.records.find(x => x.id === id);
+        if (!r) return;
+        document.body.classList.add('print-mode-single');
+        const own = calcOwnArea(r);
+        const todayStr = new Date().toLocaleDateString('bn-BD');
+
+        document.getElementById('print-single-view').innerHTML = `
+          <div class="print-card">
+            <div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:8px; margin-bottom:12px;">
+              <h1 style="font-size:17pt; font-weight:bold; margin:0;">জমি ও খতিয়ানের বিস্তারিত বিবরণী</h1>
+              <p style="font-size:10pt; margin:4px 0 0 0;">মৌজা: ${escapeHtml(r.mouza)} | জেএল নং: ${escapeHtml(r.jlNo || '-')} | প্রিন্টের তারিখ: ${todayStr}</p>
+            </div>
+            <table style="margin-bottom:12px;">
+              <tbody>
+                <tr><th style="width:24%;">উপজেলা / জেলা</th><td>${escapeHtml(r.upazila || '-')} / ${escapeHtml(r.district || '-')}</td><th style="width:24%;">মালিক / ওয়ারিশ</th><td>${escapeHtml(r.ownerName || '-')}</td></tr>
+                <tr><th>খতিয়ানের ধরন ও নং</th><td>${escapeHtml(r.khatianType)} — ${escapeHtml(r.khatianNo)}</td><th>দাগ নং ও শ্রেণি</th><td>${escapeHtml(r.dagNo)} (${escapeHtml(r.landClass || '-')})</td></tr>
+                <tr><th>দাগে মোট জমি</th><td>${fmtNum(toNum(r.totalArea, 0), 2)} শতাংশ</td><th>নিজ অংশ (%)</th><td>${fmtNum(toNum(r.sharePct, 100), 2)}%</td></tr>
+                <tr><th>নিজ অংশের পরিমাণ</th><td><strong>${fmtNum(own, 2)} শতাংশ / ${fmtNum(own / 1.65, 2)} কাঠা</strong></td><th>বর্তমান অবস্থা</th><td>${escapeHtml(r.currentStatus)}</td></tr>
+                <tr><th>খাজনার অবস্থা</th><td>${escapeHtml(r.khajnaStatus)}</td><th>সর্বশেষ পরিশোধিত সন</th><td>${escapeHtml(r.lastPaidYear || '-')}</td></tr>
+                <tr><th>দাখিলা / রসিদ নং</th><td>${escapeHtml(r.dakhilaNo || '-')}</td><th>বার্ষিক কর / বকেয়া</th><td>৳ ${fmtInt(r.annualTax)} / বকেয়া: ৳ ${fmtInt(r.dueAmount)}</td></tr>
+                <tr><th>মন্তব্য / নোট</th><td colspan="3">${escapeHtml(r.notes || '-')}</td></tr>
+              </tbody>
+            </table>
+            ${r.nokshaData
+              ? `<div style="margin-top:12px;">
+                  <p style="font-weight:bold; font-size:11pt; margin-bottom:6px; text-align:center;">সংযুক্ত মৌজা নকশা / ম্যাপ</p>
+                  <img src="${r.nokshaData}" alt="নকশা" class="print-noksha-img" />
+                </div>`
+              : ''}
+          </div>
+        `;
+
+        window.print();
+        setTimeout(() => document.body.classList.remove('print-mode-single'), 300);
+      }
+
+      // CSV / JSON Export & Import
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      const CSV_HEADERS = ['mouza','jlNo','upazila','district','ownerName','khatianType','khatianNo','dagNo','landClass','totalArea','sharePct','currentStatus','khajnaStatus','lastPaidYear','dakhilaNo','annualTax','dueAmount','notes'];
+
+      function csvEscape(val) {
+        const s = String(val ?? '');
+        if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+        return s;
+      }
+
+      function parseCSV(text) {
+        const rows = [];
+        let row = [], cell = '', inQuotes = false;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i], next = text[i + 1];
+          if (inQuotes) {
+            if (ch === '"' && next === '"') { cell += '"'; i++; }
+            else if (ch === '"') inQuotes = false;
+            else cell += ch;
+          } else {
+            if (ch === '"') inQuotes = true;
+            else if (ch === ',') { row.push(cell.trim()); cell = ''; }
+            else if (ch === '\n' || (ch === '\r' && next === '\n')) {
+              row.push(cell.trim()); cell = '';
+              if (row.some(c => c !== '')) rows.push(row);
+              row = [];
+              if (ch === '\r') i++;
+            } else {
+              cell += ch;
+            }
+          }
+        }
+        row.push(cell.trim());
+        if (row.some(c => c !== '')) rows.push(row);
+        return rows;
+      }
+
+      function handleImportFile(file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const text = String(reader.result || '').replace(/^\uFEFF/, '');
+            if (file.name.toLowerCase().endsWith('.json')) {
+              const parsed = JSON.parse(text);
+              const items = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.records) ? parsed.records : null);
+              if (!items) throw new Error('অবৈধ JSON ফরম্যাট');
+              state.records = items.map((r, idx) => ({
+                id: r.id || `imp-${Date.now()}-${idx}`,
+                mouza: r.mouza || 'অজানা মৌজা',
+                jlNo: r.jlNo || '',
+                upazila: r.upazila || '',
+                district: r.district || '',
+                ownerName: r.ownerName || '',
+                khatianType: r.khatianType || 'নামজারি',
+                khatianNo: String(r.khatianNo || ''),
+                dagNo: String(r.dagNo || ''),
+                landClass: r.landClass || 'ভিটা / বাড়ি',
+                totalArea: toNum(r.totalArea, 0),
+                sharePct: toNum(r.sharePct, 100),
+                currentStatus: r.currentStatus || 'নিষ্কণ্টক (দখলে)',
+                khajnaStatus: r.khajnaStatus || 'পরিশোধিত',
+                lastPaidYear: r.lastPaidYear || '',
+                dakhilaNo: r.dakhilaNo || '',
+                annualTax: toNum(r.annualTax, 0),
+                dueAmount: toNum(r.dueAmount, 0),
+                notes: r.notes || '',
+                nokshaData: r.nokshaData || ''
+              }));
+              state.isDemo = false;
+              saveState();
+              renderAll();
+              switchTab('records');
+              showToast(`${state.records.length}টি রেকর্ড সফলভাবে ইমপোর্ট হয়েছে!`);
+            } else if (file.name.toLowerCase().endsWith('.csv')) {
+              const rows = parseCSV(text);
+              if (rows.length < 2) throw new Error('CSV ফাইলে ডেটা পাওয়া যায়নি');
+              const headers = rows[0].map(h => h.trim());
+              const imported = rows.slice(1).map((cols, idx) => {
+                const obj = {};
+                headers.forEach((h, i) => { obj[h] = cols[i] ?? ''; });
+                return {
+                  id: `csv-${Date.now()}-${idx}`,
+                  mouza: obj.mouza || obj['মৌজা'] || 'অজানা মৌজা',
+                  jlNo: obj.jlNo || obj['জেএল'] || '',
+                  upazila: obj.upazila || obj['উপজেলা'] || '',
+                  district: obj.district || obj['জেলা'] || '',
+                  ownerName: obj.ownerName || obj['মালিক'] || '',
+                  khatianType: obj.khatianType || obj['ধরন'] || 'নামজারি',
+                  khatianNo: String(obj.khatianNo || obj['খতিয়ান'] || ''),
+                  dagNo: String(obj.dagNo || obj['দাগ'] || ''),
+                  landClass: obj.landClass || obj['শ্রেণি'] || 'নাল / আবাদি',
+                  totalArea: toNum(obj.totalArea || obj['মোট_জমি'], 0),
+                  sharePct: toNum(obj.sharePct || obj['অংশ'], 100),
+                  currentStatus: obj.currentStatus || obj['অবস্থা'] || 'নিষ্কণ্টক (দখলে)',
+                  khajnaStatus: obj.khajnaStatus || obj['খাজনা_অবস্থা'] || 'পরিশোধিত',
+                  lastPaidYear: obj.lastPaidYear || obj['পরিশোধের_সন'] || '',
+                  dakhilaNo: obj.dakhilaNo || obj['দাখিলা'] || '',
+                  annualTax: toNum(obj.annualTax || obj['বার্ষিক_কর'], 0),
+                  dueAmount: toNum(obj.dueAmount || obj['বকেয়া'], 0),
+                  notes: obj.notes || obj['নোট'] || '',
+                  nokshaData: ''
+                };
+              });
+              state.records = imported;
+              state.isDemo = false;
+              saveState();
+              renderAll();
+              switchTab('records');
+              showToast(`CSV থেকে ${imported.length}টি রেকর্ড ইমপোর্ট হয়েছে!`);
+            } else {
+              throw new Error('শুধুমাত্র .csv অথবা .json ফাইল সমর্থিত।');
+            }
+          } catch (err) {
+            showToast(`ইমপোর্ট ব্যর্থ: ${err.message}`, 'error');
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+
+      // Event Bindings
+      function bindEvents() {
+        // Tabs
+        document.querySelectorAll('[data-tab]').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // Header buttons
+        document.getElementById('btn-add-record').addEventListener('click', () => openFormModal(null));
+        document.getElementById('btn-print-all').addEventListener('click', () => printRecordsList(state.records, 'জমি-জমার সম্পূর্ণ হিসাব বিবরণী'));
+
+        // Demo banner buttons
+        document.getElementById('btn-go-import').addEventListener('click', () => switchTab('data'));
+        document.getElementById('btn-clear-demo').addEventListener('click', () => {
+          openConfirm('নমুনা তথ্য মুছবেন?', 'সব নমুনা রেকর্ড মুছে পরিষ্কারভাবে নিজের তথ্য যোগ করতে চান?', () => {
+            state.records = [];
+            state.isDemo = false;
+            saveState();
+            renderAll();
+            showToast('নমুনা তথ্য মুছে ফেলা হয়েছে।');
+          });
+        });
+
+        // Quick actions delegation
+        document.body.addEventListener('click', (e) => {
+          const actionBtn = e.target.closest('[data-action]');
+          if (actionBtn) {
+            const act = actionBtn.dataset.action;
+            if (act === 'add') openFormModal(null);
+            else if (act === 'print-all') printRecordsList(state.records, 'জমি-জমার সম্পূর্ণ হিসাব বিবরণী');
+            else if (act === 'go-khajna') switchTab('khajna');
+            else if (act === 'go-data') switchTab('data');
+            else if (act === 'go-records') switchTab('records');
+            return;
+          }
+          const detailBtn = e.target.closest('[data-detail-id]');
+          if (detailBtn) {
+            openDetailModal(detailBtn.dataset.detailId);
+            return;
+          }
+          const printSingleBtn = e.target.closest('[data-print-single]');
+          if (printSingleBtn) {
+            printSingleRecord(printSingleBtn.dataset.printSingle);
+            return;
+          }
+          const viewDocBtn = e.target.closest('[data-view-doc]');
+          if (viewDocBtn) {
+            const d = state.docs.find(x => x.id === viewDocBtn.dataset.viewDoc);
+            if (d) openDocViewer(d);
+            return;
+          }
+          const printDocBtn = e.target.closest('[data-print-doc]');
+          if (printDocBtn) {
+            const d = state.docs.find(x => x.id === printDocBtn.dataset.printDoc);
+            if (d) printDoc(d);
+            return;
+          }
+          const removeDocBtn = e.target.closest('[data-remove-doc]');
+          if (removeDocBtn) {
+            const id = removeDocBtn.dataset.removeDoc;
+            const d = state.docs.find(x => x.id === id);
+            if (d && d.url && d.url.startsWith('blob:')) {
+              try { URL.revokeObjectURL(d.url); } catch (err) {}
+            }
+            state.docs = state.docs.filter(x => x.id !== id);
+            deleteDocFromDB(id);
+            renderNokshaGallery();
+            showToast('ফাইলটি স্থায়ীভাবে সরানো হয়েছে।');
+            return;
+          }
+          const viewRecPdfBtn = e.target.closest('[data-view-record-pdf]');
+          if (viewRecPdfBtn) {
+            const r = state.records.find(x => x.id === viewRecPdfBtn.dataset.viewRecordPdf);
+            if (r && r.nokshaData) {
+              openDocViewer({ id: r.id, name: `${r.mouza} - দাগ ${r.dagNo}.pdf`, isPdf: true, url: r.nokshaData });
+            }
+            return;
+          }
+        });
+
+        document.body.addEventListener('click', (e) => {
+          const folderBtn = e.target.closest('[data-folder-filter]');
+          if (folderBtn) {
+            state.activeFolder = folderBtn.dataset.folderFilter;
+            renderNokshaGallery();
+          }
+        });
+        document.getElementById('btn-clear-uploaded-docs').addEventListener('click', () => {
+          openConfirm('সব আপলোডকৃত ফাইল সরাবেন?', 'তালিকা থেকে সব JPG ও PDF ফাইল সরানো হবে (আপনার কম্পিউটারের মূল ফাইল অক্ষত থাকবে)।', () => {
+            state.docs.forEach(d => {
+              if (d.url && d.url.startsWith('blob:')) {
+                try { URL.revokeObjectURL(d.url); } catch (err) {}
+              }
+            });
+            state.docs = [];
+            state.activeFolder = 'ALL';
+            clearAllDocsFromDB();
+            renderNokshaGallery();
+            showToast('সব আপলোডকৃত ফাইল স্থায়ীভাবে সরানো হয়েছে।');
+          });
+        });
+
+        // Folder & multi-file JPG/PDF loaders
+        document.getElementById('input-folder-files').addEventListener('change', (e) => {
+          addUploadedFiles(e.target.files);
+          e.target.value = '';
+        });
+        document.getElementById('input-multi-docs').addEventListener('change', (e) => {
+          addUploadedFiles(e.target.files);
+          e.target.value = '';
+        });
+        document.getElementById('btn-close-doc-viewer').addEventListener('click', closeDocViewer);
+        document.getElementById('btn-doc-viewer-print').addEventListener('click', () => {
+          if (state.activeDoc) printDoc(state.activeDoc);
+        });
+
+        // Filters
+        ['filter-search', 'filter-type', 'filter-status', 'filter-khajna'].forEach(id => {
+          document.getElementById(id).addEventListener('input', renderRecords);
+          document.getElementById(id).addEventListener('change', renderRecords);
+        });
+        document.getElementById('btn-reset-filters').addEventListener('click', () => {
+          document.getElementById('filter-search').value = '';
+          document.getElementById('filter-type').value = '';
+          document.getElementById('filter-status').value = '';
+          document.getElementById('filter-khajna').value = '';
+          renderRecords();
+        });
+        document.getElementById('btn-print-filtered').addEventListener('click', () => {
+          printRecordsList(getFilteredRecords(), 'জমি-জমার খতিয়ান ও দাগ তালিকা');
+        });
+        document.getElementById('btn-print-khajna').addEventListener('click', () => {
+          printRecordsList(state.records, 'খাজনা ও ভূমি উন্নয়ন কর বিবরণী');
+        });
+
+        // Form modal
+        document.getElementById('btn-close-form').addEventListener('click', closeFormModal);
+        document.getElementById('btn-cancel-form').addEventListener('click', closeFormModal);
+        document.getElementById('f-total-area').addEventListener('input', updateOwnPreview);
+        document.getElementById('f-share-pct').addEventListener('input', updateOwnPreview);
+
+        document.getElementById('f-noksha-file').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          if (file.size > 2.5 * 1024 * 1024) {
+            showToast('ছবি ২.৫ মেগাবাইটের কম হলে ভালোভাবে সংরক্ষিত হবে।', 'info');
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            state.editingNokshaData = String(reader.result || '');
+            syncNokshaPreview(file.name);
+          };
+          reader.readAsDataURL(file);
+        });
+
+        document.getElementById('btn-remove-noksha').addEventListener('click', () => {
+          state.editingNokshaData = '';
+          document.getElementById('f-noksha-file').value = '';
+          syncNokshaPreview('');
+        });
+
+        document.getElementById('record-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('f-id').value;
+          const record = {
+            id: id || `rec-${Date.now()}`,
+            mouza: document.getElementById('f-mouza').value.trim(),
+            jlNo: document.getElementById('f-jl').value.trim(),
+            upazila: document.getElementById('f-upazila').value.trim(),
+            district: document.getElementById('f-district').value.trim(),
+            ownerName: document.getElementById('f-owner').value.trim(),
+            khatianType: document.getElementById('f-khatian-type').value,
+            khatianNo: document.getElementById('f-khatian-no').value.trim(),
+            dagNo: document.getElementById('f-dag-no').value.trim(),
+            landClass: document.getElementById('f-class').value,
+            totalArea: toNum(document.getElementById('f-total-area').value, 0),
+            sharePct: toNum(document.getElementById('f-share-pct').value, 100),
+            currentStatus: document.getElementById('f-status').value,
+            khajnaStatus: document.getElementById('f-khajna-status').value,
+            lastPaidYear: document.getElementById('f-paid-year').value.trim(),
+            dakhilaNo: document.getElementById('f-dakhila').value.trim(),
+            annualTax: toNum(document.getElementById('f-annual-tax').value, 0),
+            dueAmount: toNum(document.getElementById('f-due-amount').value, 0),
+            notes: document.getElementById('f-notes').value.trim(),
+            nokshaData: state.editingNokshaData || ''
+          };
+
+          if (id) {
+            const idx = state.records.findIndex(r => r.id === id);
+            if (idx >= 0) state.records[idx] = record;
+            showToast('তথ্য সফলভাবে হালনাগাদ হয়েছে।');
+          } else {
+            state.records.unshift(record);
+            state.isDemo = false;
+            showToast('নতুন জমির তথ্য সংরক্ষিত হয়েছে।');
+          }
+          saveState();
+          renderAll();
+          closeFormModal();
+        });
+
+        // Detail modal
+        document.getElementById('btn-close-detail').addEventListener('click', closeDetailModal);
+        document.getElementById('btn-detail-print').addEventListener('click', () => {
+          if (state.currentDetailId) printSingleRecord(state.currentDetailId);
+        });
+        document.getElementById('btn-detail-edit').addEventListener('click', () => {
+          const r = state.records.find(x => x.id === state.currentDetailId);
+          closeDetailModal();
+          if (r) openFormModal(r);
+        });
+        document.getElementById('btn-detail-delete').addEventListener('click', () => {
+          const id = state.currentDetailId;
+          if (!id) return;
+          openConfirm('রেকর্ড মুছে ফেলবেন?', 'এই খতিয়ান ও দাগের তথ্য স্থায়ীভাবে মুছে যাবে।', () => {
+            state.records = state.records.filter(r => r.id !== id);
+            saveState();
+            renderAll();
+            closeDetailModal();
+            showToast('রেকর্ড মুছে ফেলা হয়েছে।');
+          });
+        });
+
+        // Confirm modal
+        document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirm);
+        document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+          if (state.confirmCallback) state.confirmCallback();
+          closeConfirm();
+        });
+
+        // Import / Export
+        document.getElementById('input-import-file').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (file) handleImportFile(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          downloadFile(
+            `jomi-hisab-backup-${new Date().toISOString().slice(0, 10)}.json`,
+            JSON.stringify({ exportedAt: new Date().toISOString(), records: state.records }, null, 2),
+            'application/json'
+          );
+          showToast('JSON ব্যাকআপ ডাউনলোড হয়েছে।');
+        });
+
+        document.getElementById('btn-export-csv').addEventListener('click', () => {
+          const lines = [
+            CSV_HEADERS.join(','),
+            ...state.records.map(r => CSV_HEADERS.map(h => csvEscape(r[h])).join(','))
+          ];
+          downloadFile(
+            `jomi-hisab-${new Date().toISOString().slice(0, 10)}.csv`,
+            '\uFEFF' + lines.join('\n'),
+            'text/csv;charset=utf-8'
+          );
+          showToast('CSV ফাইল ডাউনলোড হয়েছে।');
+        });
+
+        document.getElementById('btn-download-template').addEventListener('click', () => {
+          const sample = [
+            CSV_HEADERS.join(','),
+            'সাভার,৪৫,সাভার,ঢাকা,রেজাউল করিম,নামজারি,১২৪৫,৫৬৭,ভিটা / বাড়ি,33,50,নিষ্কণ্টক (দখলে),পরিশোধিত,১৪৩২ বঙ্গাব্দ,2026-001,450,0,উদাহরণ তথ্য'
+          ].join('\n');
+          downloadFile('jomi-hisab-template.csv', '\uFEFF' + sample, 'text/csv;charset=utf-8');
+          showToast('নমুনা CSV টেমপ্লেট ডাউনলোড হয়েছে।');
+        });
+
+        document.getElementById('btn-restore-demo').addEventListener('click', () => {
+          openConfirm('নমুনা ডেটা ফিরিয়ে আনবেন?', 'বর্তমান তালিকার জায়গায় নমুনা ৩টি রেকর্ড দেখানো হবে।', () => {
+            state.records = JSON.parse(JSON.stringify(DEMO_RECORDS));
+            state.isDemo = true;
+            saveState();
+            renderAll();
+            showToast('নমুনা ডেটা ফিরিয়ে আনা হয়েছে।');
+          });
+        });
+
+        document.getElementById('btn-clear-all').addEventListener('click', () => {
+          openConfirm('সব তথ্য মুছে ফেলবেন?', 'আপনার সংরক্ষিত সব খতিয়ান, দাগ ও নকশা মুছে যাবে। আগে JSON ব্যাকআপ নিয়ে রাখুন।', () => {
+            state.records = [];
+            state.isDemo = false;
+            saveState();
+            renderAll();
+            showToast('সব তথ্য মুছে ফেলা হয়েছে।');
+          });
+        });
+
+        // Land Unit Converter
+        const cDec = document.getElementById('calc-decimal');
+        const cKat = document.getElementById('calc-katha');
+        const cBig = document.getElementById('calc-bigha');
+        const cAcr = document.getElementById('calc-acre');
+        let converting = false;
+        function syncUnits(from, val) {
+          if (converting) return;
+          converting = true;
+          const n = parseFloat(val);
+          if (!Number.isFinite(n)) {
+            [cDec, cKat, cBig, cAcr].forEach(el => { if (el !== from) el.value = ''; });
+            converting = false;
+            return;
+          }
+          let dec = n;
+          if (from === cKat) dec = n * 1.65;
+          else if (from === cBig) dec = n * 33;
+          else if (from === cAcr) dec = n * 100;
+          if (from !== cDec) cDec.value = dec.toFixed(2);
+          if (from !== cKat) cKat.value = (dec / 1.65).toFixed(2);
+          if (from !== cBig) cBig.value = (dec / 33).toFixed(3);
+          if (from !== cAcr) cAcr.value = (dec / 100).toFixed(3);
+          converting = false;
+        }
+        [cDec, cKat, cBig, cAcr].forEach(el => {
+          el.addEventListener('input', () => syncUnits(el, el.value));
+        });
+      }
+
+
+      // PWA Install Prompt
+      let deferredInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const box = document.getElementById('install-prompt-box');
+        if (box) box.classList.remove('hidden');
+      });
+
+      const btnInstallApp = document.getElementById('btn-install-app');
+      const modalInstall = document.getElementById('modal-install');
+      const btnCloseInstall = document.getElementById('btn-close-install');
+      const btnTriggerInstall = document.getElementById('btn-trigger-install');
+
+      if (btnInstallApp && modalInstall) {
+        btnInstallApp.addEventListener('click', () => {
+          modalInstall.classList.remove('hidden');
+          modalInstall.classList.add('flex');
+        });
+      }
+      if (btnCloseInstall && modalInstall) {
+        btnCloseInstall.addEventListener('click', () => {
+          modalInstall.classList.add('hidden');
+          modalInstall.classList.remove('flex');
+        });
+      }
+      if (btnTriggerInstall) {
+        btnTriggerInstall.addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          try { await deferredInstallPrompt.userChoice; } catch (err) {}
+          deferredInstallPrompt = null;
+          document.getElementById('install-prompt-box').classList.add('hidden');
+          modalInstall.classList.add('hidden');
+          modalInstall.classList.remove('flex');
+        });
+      }
+
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      // Initialize
+      loadState();
+      bindEvents();
+      switchTab('dashboard');
+      renderAll();
+      loadDocsFromDB();
+    })();
+  </script>
+</body>
+</html>
