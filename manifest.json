@@ -1,0 +1,25 @@
+{
+  "name": "জমি-জমার হিসাব",
+  "short_name": "জমি হিসাব",
+  "description": "খতিয়ান, দাগ, অংশ, নকশা, PDF ফাইল, বর্তমান অবস্থা ও খাজনা ব্যবস্থাপনা অ্যাপ",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f6f4",
+  "theme_color": "#065f46",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
