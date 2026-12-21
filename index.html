@@ -13,6 +13,8 @@
   <title>ভূমি ও জমি-জমার হিসাব | খতিয়ান, দাগ, অংশ, নকশা ও খাজনা ব্যবস্থাপনা</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap');
 
@@ -125,7 +127,7 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-bold leading-tight truncate">জমি-জমার হিসাব</h1>
-          <p class="text-[11px] sm:text-xs text-emerald-200 truncate">খতিয়ান, দাগ, অংশ, নকশা, অবস্থা ও খাজনা</p>
+          <p class="text-[11px] sm:text-xs text-emerald-200 truncate flex items-center gap-1.5">খতিয়ান, দাগ, অংশ, নকশা ও খাজনা <span id="sync-header-badge" class="hidden px-1.5 py-0.5 rounded-full bg-emerald-700/80 text-[10px] font-semibold text-emerald-100">সিঙ্ক চালু</span></p>
         </div>
       </div>
 
@@ -265,8 +267,8 @@
           <select id="filter-type" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30">
             <option value="">সকল খতিয়ানের ধরন</option>
             <option value="সিএস">সিএস (CS)</option>
-            <option value="এসএ">এসএ (SA)</option>
             <option value="আরএস">আরএস (RS)</option>
+            <option value="এসএ">এসএ (SA)</option>
             <option value="বিএস/বিআরএস">বিএস / বিআরএস (BS/BRS)</option>
             <option value="নামজারি">নামজারি (Mutation)</option>
           </select>
@@ -462,6 +464,63 @@
         </div>
       </div>
 
+      <!-- Real-Time Cloud Sync Card (Desktop <-> Mobile) -->
+      <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900">ক্লাউড সিঙ্ক (ডেস্কটপ ↔ মোবাইল অটো আপডেট)</h2>
+              <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                একবার ফ্রি Firebase (Google) তথ্য বসালে ডেস্কটপে যেকোনো তথ্য আপডেট করলে সাথে সাথে মোবাইলে এবং মোবাইলে আপডেট করলে ডেস্কটপে আপডেট হয়ে যাবে।
+              </p>
+            </div>
+          </div>
+          <span id="sync-status-pill" class="self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">অফলাইন (সিঙ্ক বন্ধ)</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">সিঙ্ক কোড (সব ডিভাইসে একই দিন) *</label>
+            <input id="sync-code" type="text" placeholder="যেমন: rezaul-jomi-2026" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Firebase API Key *</label>
+            <input id="sync-api-key" type="text" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Project ID *</label>
+            <input id="sync-project-id" type="text" placeholder="jomi-hisab-12345" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">App ID (ঐচ্ছিক)</label>
+            <input id="fc-sync-app-id" type="text" placeholder="1:12345:web:abc..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-sync-connect" type="button" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold transition">
+            সিঙ্ক সংযুক্ত / চালু করুন
+          </button>
+          <button id="btn-sync-push" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">
+            এখনই ক্লাউডে পাঠান
+          </button>
+          <button id="btn-sync-disconnect" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+            সিঙ্ক বন্ধ করুন
+          </button>
+        </div>
+
+        <div class="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-200 leading-relaxed space-y-1">
+          <p class="font-bold text-slate-800">এককালীন সেটআপ (২ মিনিট, সম্পূর্ণ ফ্রি):</p>
+          <p>১. <strong>console.firebase.google.com</strong> এ গিয়ে একটি ফ্রি প্রজেক্ট তৈরি করুন।</p>
+          <p>২. <strong>Build → Firestore Database → Create database → Start in test mode</strong> সিলেক্ট করুন।</p>
+          <p>৩. <strong>Project Settings → Web App (&lt;/&gt;)</strong> থেকে পাওয়া <code>apiKey</code> ও <code>projectId</code> কপি করে উপরের ঘরে বসান (পিসি ও মোবাইল উভয় জায়গায় একই <strong>সিঙ্ক কোড</strong> দিন)।</p>
+          <p class="text-[11px] text-amber-800 pt-1">নোট: খতিয়ান, দাগ, CS→RS→SA→BRS→নামজারি ও খাজনার সব তথ্য সাথে সাথে সিঙ্ক হবে। বড় JPG/PDF ফাইলগুলো ডিভাইসের IndexedDB-তে আলাদাভাবে সংরক্ষিত থাকে।</p>
+        </div>
+      </div>
+
       <!-- Offline Unit Calculator -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
         <h2 class="text-base font-bold text-slate-900 mb-3">জমি পরিমাপ কনভার্টার (দ্রুত হিসাব)</h2>
@@ -547,8 +606,8 @@
             <label class="block text-xs font-bold text-slate-700 mb-1">খতিয়ানের ধরন</label>
             <select id="f-khatian-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
               <option value="সিএস">সিএস (CS)</option>
-              <option value="এসএ">এসএ (SA)</option>
               <option value="আরএস">আরএস (RS)</option>
+              <option value="এসএ">এসএ (SA)</option>
               <option value="বিএস/বিআরএস">বিএস / বিআরএস (BS/BRS)</option>
               <option value="নামজারি" selected>নামজারি (Mutation)</option>
             </select>
@@ -630,6 +689,170 @@
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">বকেয়া খাজনা (টাকা)</label>
             <input id="f-due-amount" type="number" step="1" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bn-num" />
+          </div>
+        </div>
+
+        <!-- Khatian Chain: CS -> RS -> SA -> BS/BRS -> Mutation (Gopalganj order + JL No) -->
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-sm font-bold text-emerald-900">খতিয়ান ধারাবাহিকতা (CS → RS → SA → BS/BRS → নামজারি)</h4>
+            <span class="text-[11px] text-slate-500">গোপালগঞ্জ ক্রম</span>
+          </div>
+          <p class="text-[11px] text-slate-500">প্রতিটি খতিয়ান ধাপে জেএল নম্বর, খতিয়ান নং, দাগ নং, জমির পরিমাণ, মালিক ও মন্তব্য সংরক্ষণ করুন।</p>
+
+          <div class="space-y-2">
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+              <div class="text-xs font-bold text-slate-800">১. সিএস (CS) খতিয়ান</div>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <input id="fc-cs-jl" type="text" placeholder="জেএল নং" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                <input id="fc-cs-khatian" type="text" placeholder="সিএস খতিয়ান নং" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                <input id="fc-cs-dag" type="text" placeholder="সিএস দাগ নং" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                <input id="fc-cs-area" type="text" placeholder="জমি (শতক)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white bn-num" />
+                <input id="fc-cs-owner" type="text" placeholder="মালিক / রায়ত" class="col-span-2 sm:col-span-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+              </div>
+              <input id="fc-cs-note" type="text" placeholder="মন্তব্য / সাল (ঐচ্ছিক)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+              <div class="text-xs font-bold text-slate-800">২. আরএস (RS) খতিয়ান</div>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <input id="fc-rs-jl" type="text" placeholder="জেএল নং" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                <input id="fc-rs-khatian" type="text" placeholder="আরএস খতিয়ান নং" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                <input id="fc-rs-dag" type="text" placeholder="আরএস দাগ নং" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                <input id="fc-rs-area" type="text" placeholder="জমি (শতক)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white bn-num" />
+                <input id="fc-rs-owner" type="text" placeholder="মালিকের নাম" class="col-span-2 sm:col-span-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+              </div>
+              <input id="fc-rs-note" type="text" placeholder="মন্তব্য / সাল (ঐচ্ছিক)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+              <div class="text-xs font-bold text-slate-800">৩. এসএ (SA) খতিয়ান</div>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <input id="fc-sa-jl" type="text" placeholder="জেএল নং" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                <input id="fc-sa-khatian" type="text" placeholder="এসএ খতিয়ান নং" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                <input id="fc-sa-dag" type="text" placeholder="এসএ দাগ নং" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                <input id="fc-sa-area" type="text" placeholder="জমি (শতক)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white bn-num" />
+                <input id="fc-sa-owner" type="text" placeholder="মালিকের নাম" class="col-span-2 sm:col-span-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+              </div>
+              <input id="fc-sa-note" type="text" placeholder="মন্তব্য / সাল (ঐচ্ছিক)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+              <div class="text-xs font-bold text-slate-800">৪. বিএস / বিআরএস (BS / BRS) খতিয়ান</div>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <input id="fc-brs-jl" type="text" placeholder="জেএল নং" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                <input id="fc-brs-khatian" type="text" placeholder="বিআরএস খতিয়ান নং" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                <input id="fc-brs-dag" type="text" placeholder="বিআরএস দাগ নং" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+                <input id="fc-brs-area" type="text" placeholder="জমি (শতক)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white bn-num" />
+                <input id="fc-brs-owner" type="text" placeholder="মালিকের নাম" class="col-span-2 sm:col-span-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+              </div>
+              <input id="fc-brs-note" type="text" placeholder="মন্তব্য / সাল (ঐচ্ছিক)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+            </div>
+
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 space-y-2">
+              <div class="text-xs font-bold text-emerald-900">৫. নামজারি (Mutation) খতিয়ান</div>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <input id="fc-mut-jl" type="text" placeholder="জেএল নং" class="px-2.5 py-1.5 rounded-lg border border-emerald-300 text-xs bg-white" />
+                <input id="fc-mut-khatian" type="text" placeholder="নামজারি খতিয়ান নং" class="px-2.5 py-1.5 rounded-lg border border-emerald-300 text-xs bg-white" />
+                <input id="fc-mut-dag" type="text" placeholder="দাগ নং" class="px-2.5 py-1.5 rounded-lg border border-emerald-300 text-xs bg-white" />
+                <input id="fc-mut-area" type="text" placeholder="জমি (শতক)" class="px-2.5 py-1.5 rounded-lg border border-emerald-300 text-xs bg-white bn-num" />
+                <input id="fc-mut-owner" type="text" placeholder="বর্তমান মালিক" class="col-span-2 sm:col-span-1 px-2.5 py-1.5 rounded-lg border border-emerald-300 text-xs bg-white" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input id="fc-mut-case" type="text" placeholder="নামজারি কেস নং / সাল (যেমন: ৮৯২/২০২৫-২৬)" class="px-2.5 py-1.5 rounded-lg border border-emerald-200 text-xs bg-white" />
+                <input id="fc-mut-note" type="text" placeholder="মন্তব্য / তারিখ (ঐচ্ছিক)" class="px-2.5 py-1.5 rounded-lg border border-emerald-200 text-xs bg-white" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ownership Acquisition & Disposal / LA Compensation Tracking -->
+        <div class="pt-3 border-t border-slate-200 space-y-3">
+          <div class="rounded-xl border border-sky-200 bg-sky-50/60 p-3 space-y-2.5">
+            <h4 class="text-xs sm:text-sm font-bold text-sky-900">জমি কীভাবে আমার কাছে আসলো (মালিকানা প্রাপ্তির তথ্য)</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">প্রাপ্তির মাধ্যম</label>
+                <select id="fa-method" class="w-full px-2.5 py-1.5 rounded-lg border border-sky-300 text-xs bg-white">
+                  <option value="">নির্বাচন করুন</option>
+                  <option value="পৈতৃক / ওয়ারিশসূত্রে">পৈতৃক / ওয়ারিশসূত্রে</option>
+                  <option value="ক্রয়সূত্রে (সাব-কবলা)">ক্রয়সূত্রে (সাব-কবলা)</option>
+                  <option value="দানপত্র / হেবা">দানপত্র / হেবা</option>
+                  <option value="বিনিময় (এওয়াজ বদল)">বিনিময় (এওয়াজ বদল)</option>
+                  <option value="অধিগ্রহণ / সরকারি বরাদ্দ">অধিগ্রহণ / সরকারি বরাদ্দ</option>
+                  <option value="আদালতের ডিক্রি">আদালতের ডিক্রি</option>
+                  <option value="অন্যান্য">অন্যান্য</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">কার কাছ থেকে প্রাপ্ত (দাতা/পূর্ববর্তী মালিক)</label>
+                <input id="fa-from" type="text" placeholder="দাতা / বিক্রেতা / পিতার নাম" class="w-full px-2.5 py-1.5 rounded-lg border border-sky-300 text-xs bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">দলিল / সূত্র নম্বর</label>
+                <input id="fa-deed" type="text" placeholder="যেমন: দলিল নং ৪৫৮২ / ওয়ারিশ সনদ" class="w-full px-2.5 py-1.5 rounded-lg border border-sky-300 text-xs bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">প্রাপ্তি / দলিলের তারিখ</label>
+                <input id="fa-date" type="text" placeholder="যেমন: ১২/০৫/২০১৮" class="w-full px-2.5 py-1.5 rounded-lg border border-sky-300 text-xs bg-white" />
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2.5">
+            <h4 class="text-xs sm:text-sm font-bold text-amber-900">বিক্রয় / দান / অধিগ্রহণ ও টাকা প্রাপ্তির অবস্থা</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">হস্তান্তরের ধরন</label>
+                <select id="fd-type" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 text-xs bg-white">
+                  <option value="কোনোটিই নয় (নিজ দখলে)">কোনোটিই নয় (নিজ দখলে)</option>
+                  <option value="বিক্রয়">বিক্রয়</option>
+                  <option value="দান / হেবা">দান / হেবা</option>
+                  <option value="সরকারি অধিগ্রহণ (LA Case)">সরকারি অধিগ্রহণ (LA Case)</option>
+                  <option value="বিনিময়">বিনিময়</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">বর্তমান ধাপ (টাকা পাওয়া পর্যন্ত)</label>
+                <select id="fd-stage" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 text-xs bg-white">
+                  <option value="প্রযোজ্য নয়">প্রযোজ্য নয়</option>
+                  <option value="প্রাথমিক আলোচনা / নোটিশ (ধারা ৪)">প্রাথমিক আলোচনা / নোটিশ (ধারা ৪)</option>
+                  <option value="যৌথ তদন্ত / আপত্তি (ধারা ৭/৮)">যৌথ তদন্ত / আপত্তি (ধারা ৭/৮)</option>
+                  <option value="চুক্তি / বায়না / রোয়েদাদ ঘোষণা">চুক্তি / বায়না / রোয়েদাদ ঘোষণা</option>
+                  <option value="দলিল রেজিস্ট্রি / হস্তান্তর সম্পন্ন">দলিল রেজিস্ট্রি / হস্তান্তর সম্পন্ন</option>
+                  <option value="বিল দাখিল / অনুমোদনের অপেক্ষায়">বিল দাখিল / অনুমোদনের অপেক্ষায়</option>
+                  <option value="আংশিক টাকা প্রাপ্ত">আংশিক টাকা প্রাপ্ত</option>
+                  <option value="সম্পূর্ণ টাকা প্রাপ্ত ও হিসাব বন্ধ">সম্পূর্ণ টাকা প্রাপ্ত ও হিসাব বন্ধ</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">LA কেস / বিক্রয় দলিল নং</label>
+                <input id="fd-ref" type="text" placeholder="যেমন: LA-14/2025-26" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 text-xs bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">ক্রেতা / গ্রহীতা / দপ্তরের নাম</label>
+                <input id="fd-party" type="text" placeholder="ক্রেতা বা সংশ্লিষ্ট অফিস" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 text-xs bg-white" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">হস্তান্তরের পরিমাণ (শতক)</label>
+                <input id="fd-area" type="number" step="0.01" min="0" value="0" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 text-xs bg-white bn-num" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">নির্ধারিত মূল্য / ক্ষতিপূরণ (৳)</label>
+                <input id="fd-total" type="number" step="1" min="0" value="0" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 text-xs bg-white bn-num" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">প্রাপ্ত টাকা (৳)</label>
+                <input id="fd-received" type="number" step="1" min="0" value="0" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 text-xs bg-white bn-num" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-amber-900 mb-1">বাকি / প্রাপ্য টাকা (৳)</label>
+                <div id="fd-due-preview" class="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-bold text-rose-700 bn-num">৳ 0</div>
+              </div>
+            </div>
+            <input id="fd-note" type="text" placeholder="টাকা প্রাপ্তির তারিখ, চেক/ব্যাংক তথ্য বা মন্তব্য..." class="w-full px-2.5 py-1.5 rounded-lg border border-amber-200 text-xs bg-white" />
           </div>
         </div>
 
@@ -754,7 +977,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'jomi_hisab_records_v1';
+      const STORAGE_KEY = 'jomi_hisab_records_v2';
       const META_KEY = 'jomi_hisab_meta_v1';
 
       // Sample SVG Noksha (placeholder schematic map for demo records only)
@@ -784,72 +1007,249 @@
 
       const DEMO_RECORDS = [
         {
-          id: 'demo-1',
-          mouza: 'সাভার (নমুনা)',
-          jlNo: '৪৫',
-          upazila: 'সাভার',
-          district: 'ঢাকা',
-          ownerName: 'রেজাউল করিম',
-          khatianType: 'নামজারি',
-          khatianNo: '১২৪৫',
-          dagNo: '৫৬৭',
-          landClass: 'ভিটা / বাড়ি',
-          totalArea: 33.0,
-          sharePct: 50,
-          currentStatus: 'নিষ্কণ্টক (দখলে)',
-          khajnaStatus: 'পরিশোধিত',
-          lastPaidYear: '১৪৩২ বঙ্গাব্দ',
-          dakhilaNo: 'DEMO-2026-01',
-          annualTax: 450,
-          dueAmount: 0,
-          notes: 'এটি একটি নমুনা রেকর্ড। আপনার আসল ফাইল ইমপোর্ট করে বা সম্পাদনা করে পরিবর্তন করুন।',
-          nokshaData: makeDemoNokshaSvg('৫৬৭', 'সাভার (নমুনা)', 'মোট ৩৩ শতক | নিজ অংশ ৫০%')
+                "id": "rec-real-1",
+                "mouza": "ভেটেদৌড়",
+                "jlNo": "115",
+                "upazila": "গোপালগঞ্জ সদর",
+                "district": "গোপালগঞ্জ",
+                "ownerName": "রেজাউল করিম",
+                "khatianType": "নামজারি",
+                "khatianNo": "710",
+                "dagNo": "583",
+                "landClass": "নাল / আবাদি",
+                "totalArea": 42.0,
+                "sharePct": 100.0,
+                "currentStatus": "নিষ্কণ্টক (দখলে)",
+                "khajnaStatus": "পরিশোধিত",
+                "lastPaidYear": "২০২৬-২৭",
+                "dakhilaNo": "0",
+                "annualTax": 10.0,
+                "dueAmount": 0.0,
+                "notes": "",
+                "chain": {
+                        "cs": {
+                                "jl": "84",
+                                "khatian": "135",
+                                "dag": "312",
+                                "area": "85",
+                                "owner": "আব্দুল করিম",
+                                "note": "সিএস মূল রেকর্ড"
+                        },
+                        "rs": {
+                                "jl": "101",
+                                "khatian": "130",
+                                "dag": "395",
+                                "area": "42",
+                                "owner": "চকমোহন সরকার গং",
+                                "note": "সিএস-এর পর আরএস"
+                        },
+                        "sa": {
+                                "jl": "101",
+                                "khatian": "140",
+                                "dag": "395",
+                                "area": "42",
+                                "owner": "ওতারউদ্দিন ফকির",
+                                "note": "আরএস-এর পর এসএ"
+                        },
+                        "brs": {
+                                "jl": "115",
+                                "khatian": "117",
+                                "dag": "583",
+                                "area": "42",
+                                "owner": "আলতাফ হোসেন",
+                                "note": "এস এ মালিক থেকে কেনা"
+                        },
+                        "mutation": {
+                                "jl": "115",
+                                "khatian": "710",
+                                "dag": "583",
+                                "area": "42",
+                                "owner": "রেজাউল করিম",
+                                "caseNo": "১৮৭/২০১৯-২০",
+                                "note": "2019-06-10"
+                        }
+                },
+                "acquisition": {
+                        "method": "দানপত্র / হেবা",
+                        "fromWhom": "আলতাফ হোসেন",
+                        "deedNo": "6126",
+                        "date": "২১-০৮-২০১৫"
+                },
+                "disposal": {
+                        "type": "সরকারি অধিগ্রহণ (LA Case)",
+                        "stage": "বিল দাখিল / অনুমোদনের অপেক্ষায়",
+                        "refNo": "LA-1/2025-26",
+                        "party": "জেলা প্রশাসক (LA শাখা)",
+                        "totalAmount": 18352290.0,
+                        "receivedAmount": 0.0,
+                        "transferArea": 42.0,
+                        "note": "বাকি টাকা বিলের অপেক্ষায়"
+                },
+                "nokshaData": ""
         },
         {
-          id: 'demo-2',
-          mouza: 'আশুলিয়া (নমুনা)',
-          jlNo: '১২',
-          upazila: 'সাভার',
-          district: 'ঢাকা',
-          ownerName: 'রেজাউল করিম',
-          khatianType: 'বিএস/বিআরএস',
-          khatianNo: '৮৯২',
-          dagNo: '৩২১',
-          landClass: 'নাল / আবাদি',
-          totalArea: 50.0,
-          sharePct: 100,
-          currentStatus: 'ইজারা / বর্গা',
-          khajnaStatus: 'বকেয়া',
-          lastPaidYear: '১৪৩০ বঙ্গাব্দ',
-          dakhilaNo: 'DEMO-2024-09',
-          annualTax: 300,
-          dueAmount: 600,
-          notes: 'নমুনা রেকর্ড: বকেয়া খাজনা পরিশোধের জন্য চিহ্নিত।',
-          nokshaData: makeDemoNokshaSvg('৩২১', 'আশুলিয়া (নমুনা)', 'মোট ৫০ শতক | নিজ অংশ ১০০%')
+                "id": "rec-real-2",
+                "mouza": "গোবরা",
+                "jlNo": "116",
+                "upazila": "গোপালগঞ্জ সদর",
+                "district": "গোপালগঞ্জ",
+                "ownerName": "রেজাউল করিম",
+                "khatianType": "নামজারি",
+                "khatianNo": "3515",
+                "dagNo": "8887",
+                "landClass": "নাল / আবাদি",
+                "totalArea": 52.0,
+                "sharePct": 86.5,
+                "currentStatus": "নিষ্কণ্টক (দখলে)",
+                "khajnaStatus": "পরিশোধিত",
+                "lastPaidYear": "২০২৬-২৮",
+                "dakhilaNo": "0",
+                "annualTax": 10.0,
+                "dueAmount": 0.0,
+                "notes": "বাকী ৭ শতাংশ নামজারি আলাদা",
+                "chain": {
+                        "cs": {
+                                "jl": "82",
+                                "khatian": "খেবট-১",
+                                "dag": "3875",
+                                "area": "842",
+                                "owner": "অমৃত নাথ দাস",
+                                "note": "সিএস মূল রেকর্ড"
+                        },
+                        "rs": {
+                                "jl": "95",
+                                "khatian": "150",
+                                "dag": "4487",
+                                "area": "52",
+                                "owner": "আয়েনউদ্দিন গং",
+                                "note": "সিএস-এর পর আরএস"
+                        },
+                        "sa": {
+                                "jl": "95",
+                                "khatian": "212",
+                                "dag": "4487",
+                                "area": "52",
+                                "owner": "বেনী মাধব গং ( পরচা ছেড়া)",
+                                "note": "আরএস মালিক থেকে বেনী মাধব গং দের কেনা"
+                        },
+                        "brs": {
+                                "jl": "116",
+                                "khatian": "283",
+                                "dag": "6843",
+                                "area": "52",
+                                "owner": "আলতাফ হোসেন",
+                                "note": "এস এ মালিক থেকে কেনা"
+                        },
+                        "mutation": {
+                                "jl": "116",
+                                "khatian": "3515",
+                                "dag": "6843",
+                                "area": "45",
+                                "owner": "রেজাউল করিম",
+                                "caseNo": "৪০৪৫/২০১৯-২১",
+                                "note": "১৬-০৩-২০২০"
+                        }
+                },
+                "acquisition": {
+                        "method": "দানপত্র / হেবা",
+                        "fromWhom": "আলতাফ হোসেন",
+                        "deedNo": "6126",
+                        "date": "২১-০৮-২০১৬"
+                },
+                "disposal": {
+                        "type": "সরকারি অধিগ্রহণ (LA Case)",
+                        "stage": "বিল দাখিল / অনুমোদনের অপেক্ষায়",
+                        "refNo": "LA-1/2025-26",
+                        "party": "জেলা প্রশাসক (LA শাখা)",
+                        "totalAmount": 3073797.0,
+                        "receivedAmount": 0.0,
+                        "transferArea": 6.0,
+                        "note": "বাকি টাকা বিলের অপেক্ষায়"
+                },
+                "nokshaData": ""
         },
         {
-          id: 'demo-3',
-          mouza: 'ধামরাই (নমুনা)',
-          jlNo: '৭৮',
-          upazila: 'ধামরাই',
-          district: 'ঢাকা',
-          ownerName: 'রেজাউল করিম ও অন্যান্য',
-          khatianType: 'আরএস',
-          khatianNo: '৪১০',
-          dagNo: '১০৪২',
-          landClass: 'বাগান / চালা',
-          totalArea: 40.0,
-          sharePct: 25,
-          currentStatus: 'বিরোধপূর্ণ',
-          khajnaStatus: 'আংশিক পরিশোধিত',
-          lastPaidYear: '১৪৩১ বঙ্গাব্দ',
-          dakhilaNo: 'DEMO-2025-14',
-          annualTax: 250,
-          dueAmount: 250,
-          notes: 'নমুনা রেকর্ড: সীমানা পুনর্নির্ধারণ প্রয়োজন।',
-          nokshaData: ''
+                "id": "rec-real-3",
+                "mouza": "চরগোবরা",
+                "jlNo": "112",
+                "upazila": "গোপালগঞ্জ সদর",
+                "district": "গোপালগঞ্জ",
+                "ownerName": "রেজাউল করিম",
+                "khatianType": "নামজারি",
+                "khatianNo": "২৫-১৪২০",
+                "dagNo": "1593",
+                "landClass": "নাল / আবাদি",
+                "totalArea": 21.0,
+                "sharePct": 100.0,
+                "currentStatus": "নিষ্কণ্টক (দখলে)",
+                "khajnaStatus": "বকেয়া",
+                "lastPaidYear": "২০২৫-২৬",
+                "dakhilaNo": "0",
+                "annualTax": 10.0,
+                "dueAmount": 10.0,
+                "notes": "নাই",
+                "chain": {
+                        "cs": {
+                                "jl": "",
+                                "khatian": "",
+                                "dag": "",
+                                "area": "",
+                                "owner": "",
+                                "note": ""
+                        },
+                        "rs": {
+                                "jl": "",
+                                "khatian": "",
+                                "dag": "",
+                                "area": "",
+                                "owner": "",
+                                "note": ""
+                        },
+                        "sa": {
+                                "jl": "153",
+                                "khatian": "৪১৪/১",
+                                "dag": "1108",
+                                "area": "31",
+                                "owner": "অনিল বিস্বাশ গং",
+                                "note": "ওয়ারিশ ভাই থেকে কেনা"
+                        },
+                        "brs": {
+                                "jl": "112",
+                                "khatian": "131",
+                                "dag": "1593",
+                                "area": "31.5",
+                                "owner": "আলতাফ হোসেন",
+                                "note": "এস এ মালিক থেকে কেনা"
+                        },
+                        "mutation": {
+                                "jl": "112",
+                                "khatian": "২৫-১৪২০",
+                                "dag": "1593",
+                                "area": "21",
+                                "owner": "রেজাউল করিম",
+                                "caseNo": "১৫০৬৮/২০২৪-২৫",
+                                "note": "২৭-০৬-২০২৫"
+                        }
+                },
+                "acquisition": {
+                        "method": "",
+                        "fromWhom": "",
+                        "deedNo": "",
+                        "date": ""
+                },
+                "disposal": {
+                        "type": "কোনোটিই নয় (নিজ দখলে)",
+                        "stage": "প্রযোজ্য নয়",
+                        "refNo": "",
+                        "party": "",
+                        "totalAmount": 0.0,
+                        "receivedAmount": 0.0,
+                        "transferArea": 0.0,
+                        "note": ""
+                },
+                "nokshaData": ""
         }
-      ];
+];
 
       let state = {
         records: [],
@@ -876,12 +1276,12 @@
             state.lastUpdated = meta.lastUpdated || new Date().toISOString();
           } else {
             state.records = JSON.parse(JSON.stringify(DEMO_RECORDS));
-            state.isDemo = true;
+            state.isDemo = false;
             saveState();
           }
         } catch (e) {
           state.records = JSON.parse(JSON.stringify(DEMO_RECORDS));
-          state.isDemo = true;
+          state.isDemo = false;
         }
       }
 
@@ -896,6 +1296,7 @@
         } catch (e) {
           showToast('সতর্কতা: ব্রাউজার স্টোরেজে সংরক্ষণ করা যায়নি। JSON ব্যাকআপ নিন।', 'error');
         }
+        if (typeof scheduleCloudPush === 'function') scheduleCloudPush();
       }
 
       // Utilities
@@ -968,6 +1369,211 @@
         m.classList.add('hidden');
         m.classList.remove('flex');
         state.confirmCallback = null;
+      }
+
+      function emptyChain() {
+        return {
+          cs: { jl: '', khatian: '', dag: '', area: '', owner: '', note: '' },
+          rs: { jl: '', khatian: '', dag: '', area: '', owner: '', note: '' },
+          sa: { jl: '', khatian: '', dag: '', area: '', owner: '', note: '' },
+          brs: { jl: '', khatian: '', dag: '', area: '', owner: '', note: '' },
+          mutation: { jl: '', khatian: '', caseNo: '', dag: '', area: '', owner: '', note: '' }
+        };
+      }
+
+      function normalizeChain(raw) {
+        const base = emptyChain();
+        if (!raw || typeof raw !== 'object') return base;
+        ['cs', 'rs', 'sa', 'brs', 'mutation'].forEach(k => {
+          if (raw[k] && typeof raw[k] === 'object') {
+            base[k] = { ...base[k], ...raw[k] };
+          }
+        });
+        return base;
+      }
+
+      function countFilledChainSteps(r) {
+        const ch = normalizeChain(r.chain);
+        return ['cs', 'rs', 'sa', 'brs', 'mutation'].filter(k => {
+          const item = ch[k];
+          return Boolean(item.jl || item.khatian || item.dag || item.owner || item.area || item.caseNo || item.note);
+        }).length;
+      }
+
+      function renderChainHtml(r, forPrint = false) {
+        const ch = normalizeChain(r.chain);
+        const steps = [
+          { key: 'cs', label: 'সিএস (CS)', badge: '১' },
+          { key: 'rs', label: 'আরএস (RS)', badge: '২' },
+          { key: 'sa', label: 'এসএ (SA)', badge: '৩' },
+          { key: 'brs', label: 'বিএস / বিআরএস', badge: '৪' },
+          { key: 'mutation', label: 'নামজারি (Mutation)', badge: '৫' }
+        ];
+        const hasAny = countFilledChainSteps(r) > 0;
+        if (!hasAny && !forPrint) {
+          return `<div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3.5 text-center text-xs text-slate-500">
+            এই দাগের সিএস → আরএস → এসএ → বিআরএস → নামজারি ধারাবাহিকতা এখনো যুক্ত করা হয়নি। নিচের <strong>সম্পাদনা</strong> বাটনে ক্লিক করে ৫টি ধাপের তথ্য যোগ করুন।
+          </div>`;
+        }
+        if (forPrint) {
+          if (!hasAny) return '';
+          return `
+            <div style="margin-top:12px;">
+              <p style="font-weight:bold; font-size:11pt; margin-bottom:6px;">খতিয়ান ধারাবাহিকতা (সিএস → আরএস → এসএ → বিআরএস → নামজারি)</p>
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:17%;">ধাপ</th>
+                    <th style="width:9%;">জেএল নং</th>
+                    <th style="width:13%;">খতিয়ান নং</th>
+                    <th style="width:11%;">দাগ নং</th>
+                    <th style="width:10%;">জমি (শতক)</th>
+                    <th style="width:21%;">মালিক / রায়ত</th>
+                    <th style="width:19%;">কেস নং / মন্তব্য</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${steps.map(st => {
+                    const d = ch[st.key] || {};
+                    const extra = [d.caseNo ? `কেস: ${d.caseNo}` : '', d.note || ''].filter(Boolean).join(' · ');
+                    return `<tr>
+                      <td><strong>${st.label}</strong></td>
+                      <td>${escapeHtml(d.jl || '-')}</td>
+                      <td>${escapeHtml(d.khatian || '-')}</td>
+                      <td>${escapeHtml(d.dag || '-')}</td>
+                      <td>${escapeHtml(d.area || '-')}</td>
+                      <td>${escapeHtml(d.owner || '-')}</td>
+                      <td>${escapeHtml(extra || '-')}</td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>`;
+        }
+
+        return `
+          <div class="space-y-2">
+            ${steps.map(st => {
+              const d = ch[st.key] || {};
+              const filled = Boolean(d.jl || d.khatian || d.dag || d.owner || d.area || d.caseNo || d.note);
+              const isMut = st.key === 'mutation';
+              const boxCls = isMut
+                ? 'border-emerald-200 bg-emerald-50/70'
+                : (filled ? 'border-slate-200 bg-white' : 'border-dashed border-slate-200 bg-slate-50/70 opacity-75');
+              const dotCls = isMut
+                ? 'bg-emerald-700 text-white'
+                : (filled ? 'bg-slate-800 text-white' : 'bg-slate-300 text-slate-600');
+              return `
+                <div class="rounded-xl border p-3 ${boxCls} flex items-start gap-2.5">
+                  <div class="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 ${dotCls}">${st.badge}</div>
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex flex-wrap items-center justify-between gap-1">
+                      <span class="text-xs font-bold ${isMut ? 'text-emerald-900' : 'text-slate-900'}">${st.label}</span>
+                      ${filled
+                        ? `<span class="text-[11px] font-semibold text-emerald-700">জেএল: ${escapeHtml(d.jl || '-')} · খতিয়ান: ${escapeHtml(d.khatian || '-')} · দাগ: ${escapeHtml(d.dag || '-')}</span>`
+                        : `<span class="text-[11px] text-slate-400">তথ্য দেওয়া হয়নি</span>`}
+                    </div>
+                    ${filled ? `
+                      <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-slate-600">
+                        ${d.area ? `<span>জমি: <strong class="bn-num text-slate-800">${escapeHtml(d.area)} শতক</strong></span>` : ''}
+                        ${d.owner ? `<span>মালিক: <strong class="text-slate-800">${escapeHtml(d.owner)}</strong></span>` : ''}
+                        ${d.caseNo ? `<span>কেস নং: <strong class="font-mono text-slate-800">${escapeHtml(d.caseNo)}</strong></span>` : ''}
+                      </div>
+                      ${d.note ? `<p class="text-[11px] text-slate-500">${escapeHtml(d.note)}</p>` : ''}
+                    ` : ''}
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>`;
+      }
+
+      function normalizeAcq(raw) {
+        return {
+          method: raw?.method || '',
+          deedNo: raw?.deedNo || '',
+          date: raw?.date || '',
+          fromWhom: raw?.fromWhom || ''
+        };
+      }
+
+      function normalizeDisp(raw) {
+        return {
+          type: raw?.type || 'কোনোটিই নয় (নিজ দখলে)',
+          stage: raw?.stage || 'প্রযোজ্য নয়',
+          refNo: raw?.refNo || '',
+          party: raw?.party || '',
+          totalAmount: toNum(raw?.totalAmount, 0),
+          receivedAmount: toNum(raw?.receivedAmount, 0),
+          transferArea: toNum(raw?.transferArea, 0),
+          note: raw?.note || ''
+        };
+      }
+
+      function renderAcqDispHtml(r, forPrint = false) {
+        const acq = normalizeAcq(r.acquisition);
+        const disp = normalizeDisp(r.disposal);
+        const hasAcq = Boolean(acq.method || acq.deedNo || acq.date || acq.fromWhom);
+        const hasDisp = (disp.type && disp.type !== 'কোনোটিই নয় (নিজ দখলে)') || disp.totalAmount > 0 || disp.receivedAmount > 0 || disp.transferArea > 0 || disp.refNo || disp.party || disp.note;
+        const due = Math.max(0, disp.totalAmount - disp.receivedAmount);
+        const pct = disp.totalAmount > 0 ? Math.min(100, Math.round((disp.receivedAmount / disp.totalAmount) * 100)) : 0;
+
+        if (!hasAcq && !hasDisp) return '';
+
+        if (forPrint) {
+          return `
+            <div style="margin-top:12px;">
+              ${hasAcq ? `
+                <p style="font-weight:bold; font-size:11pt; margin-bottom:4px;">মালিকানা প্রাপ্তির তথ্য (কীভাবে জমি আমার কাছে আসলো)</p>
+                <table style="margin-bottom:8px;">
+                  <tbody>
+                    <tr><th style="width:22%;">প্রাপ্তির মাধ্যম</th><td>${escapeHtml(acq.method || '-')}</td><th style="width:22%;">দাতা / পূর্ববর্তী মালিক</th><td>${escapeHtml(acq.fromWhom || '-')}</td></tr>
+                    <tr><th>দলিল / সূত্র নং</th><td>${escapeHtml(acq.deedNo || '-')}</td><th>প্রাপ্তির তারিখ</th><td>${escapeHtml(acq.date || '-')}</td></tr>
+                  </tbody>
+                </table>` : ''}
+              ${hasDisp ? `
+                <p style="font-weight:bold; font-size:11pt; margin-bottom:4px;">বিক্রয় / দান / অধিগ্রহণ ও টাকা প্রাপ্তির অবস্থা</p>
+                <table>
+                  <tbody>
+                    <tr><th style="width:22%;">হস্তান্তরের ধরন</th><td>${escapeHtml(disp.type)}</td><th style="width:22%;">বর্তমান ধাপ</th><td>${escapeHtml(disp.stage)}</td></tr>
+                    <tr><th>কেস / দলিল নং</th><td>${escapeHtml(disp.refNo || '-')}</td><th>ক্রেতা / দপ্তর</th><td>${escapeHtml(disp.party || '-')}</td></tr>
+                    <tr><th>হস্তান্তরের পরিমাণ</th><td><strong>${fmtNum(disp.transferArea, 2)} শতাংশ</strong></td><th>নির্ধারিত মূল্য/ক্ষতিপূরণ</th><td>৳ ${fmtInt(disp.totalAmount)}</td></tr>
+                    <tr><th>প্রাপ্ত টাকা</th><td>৳ ${fmtInt(disp.receivedAmount)}</td><th>বাকি / প্রাপ্য টাকা</th><td><strong>৳ ${fmtInt(due)}</strong></td></tr>
+                    ${disp.note ? `<tr><th>মন্তব্য</th><td colspan="3">${escapeHtml(disp.note)}</td></tr>` : ''}
+                  </tbody>
+                </table>` : ''}
+            </div>`;
+        }
+
+        return `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            ${hasAcq ? `
+              <div class="rounded-xl border border-sky-200 bg-sky-50/60 p-3 space-y-1.5 text-xs">
+                <p class="font-bold text-sky-900">কীভাবে জমি আমার কাছে আসলো</p>
+                <p><span class="text-slate-500">মাধ্যম:</span> <strong>${escapeHtml(acq.method || '-')}</strong></p>
+                ${acq.fromWhom ? `<p><span class="text-slate-500">দাতা/মালিক:</span> <strong>${escapeHtml(acq.fromWhom)}</strong></p>` : ''}
+                <p><span class="text-slate-500">দলিল/সূত্র:</span> <strong>${escapeHtml(acq.deedNo || '-')}</strong>${acq.date ? ` · ${escapeHtml(acq.date)}` : ''}</p>
+              </div>` : ''}
+            ${hasDisp ? `
+              <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-1.5 text-xs ${hasAcq ? '' : 'sm:col-span-2'}">
+                <div class="flex flex-wrap items-center justify-between gap-1">
+                  <p class="font-bold text-amber-900">${escapeHtml(disp.type)}</p>
+                  <span class="px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-900 text-[10px] font-bold">${escapeHtml(disp.stage)}</span>
+                </div>
+                ${(disp.refNo || disp.party || disp.transferArea > 0) ? `<p class="text-slate-700">${disp.transferArea > 0 ? `পরিমাণ: <strong class="bn-num">${fmtNum(disp.transferArea, 2)} শতক</strong>` : ''}${disp.transferArea > 0 && (disp.refNo || disp.party) ? ' · ' : ''}${disp.refNo ? `কেস/দলিল: <strong>${escapeHtml(disp.refNo)}</strong>` : ''}${disp.refNo && disp.party ? ' · ' : ''}${disp.party ? `${escapeHtml(disp.party)}` : ''}</p>` : ''}
+                ${disp.totalAmount > 0 ? `
+                  <div class="pt-1 space-y-1">
+                    <div class="flex justify-between text-[11px] bn-num">
+                      <span>মোট: <strong>৳ ${fmtInt(disp.totalAmount)}</strong></span>
+                      <span class="text-emerald-800">প্রাপ্ত: <strong>৳ ${fmtInt(disp.receivedAmount)}</strong> (${pct}%)</span>
+                      <span class="text-rose-700">বাকি: <strong>৳ ${fmtInt(due)}</strong></span>
+                    </div>
+                    <div class="h-2 bg-white rounded-full overflow-hidden border border-amber-200">
+                      <div class="h-full bg-emerald-600 rounded-full" style="width:${pct}%"></div>
+                    </div>
+                  </div>` : ''}
+                ${disp.note ? `<p class="text-[11px] text-slate-600">${escapeHtml(disp.note)}</p>` : ''}
+              </div>` : ''}
+          </div>`;
       }
 
       // Filtering
@@ -1122,7 +1728,7 @@
                 </td>
                 <td class="px-4 py-3">
                   <div class="font-semibold text-slate-800">${escapeHtml(r.khatianNo)}</div>
-                  <div class="text-xs text-slate-500">${escapeHtml(r.khatianType)}</div>
+                  <div class="text-xs text-slate-500">${escapeHtml(r.khatianType)}${countFilledChainSteps(r) > 0 ? ` · <span class="text-emerald-700 font-semibold">${countFilledChainSteps(r)} ধাপ</span>` : ''}</div>
                 </td>
                 <td class="px-4 py-3">
                   <div class="font-semibold text-slate-800">${escapeHtml(r.dagNo)}</div>
@@ -1174,7 +1780,7 @@
                   </div>
                 </div>
                 <div class="flex items-center justify-between pt-1">
-                  <span class="text-xs text-slate-500">${r.nokshaData ? 'নকশা সংযুক্ত আছে' : 'নকশা সংযুক্ত নেই'}</span>
+                  <span class="text-xs text-slate-500">${countFilledChainSteps(r) > 0 ? `চেইন: ${countFilledChainSteps(r)}/৫ ধাপ · ` : ''}${r.nokshaData ? 'নকশা আছে' : 'নকশা নেই'}</span>
                   <div class="flex items-center gap-1.5">
                     <button type="button" data-detail-id="${escapeHtml(r.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-semibold">বিস্তারিত</button>
                     <button type="button" data-print-single="${escapeHtml(r.id)}" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">প্রিন্ট</button>
@@ -1584,6 +2190,13 @@
       }
 
       // Form Modal
+      function updateDispDuePreview() {
+        const tot = toNum(document.getElementById('fd-total').value, 0);
+        const rec = toNum(document.getElementById('fd-received').value, 0);
+        const due = Math.max(0, tot - rec);
+        document.getElementById('fd-due-preview').textContent = `৳ ${fmtInt(due)}`;
+      }
+
       function updateOwnPreview() {
         const total = toNum(document.getElementById('f-total-area').value, 0);
         const pct = toNum(document.getElementById('f-share-pct').value, 100);
@@ -1613,6 +2226,60 @@
         document.getElementById('f-annual-tax').value = record ? record.annualTax : 0;
         document.getElementById('f-due-amount').value = record ? record.dueAmount : 0;
         document.getElementById('f-notes').value = record ? record.notes : '';
+
+        const ch = normalizeChain(record ? record.chain : null);
+        document.getElementById('fc-cs-jl').value = ch.cs.jl || '';
+        document.getElementById('fc-cs-khatian').value = ch.cs.khatian;
+        document.getElementById('fc-cs-dag').value = ch.cs.dag;
+        document.getElementById('fc-cs-area').value = ch.cs.area;
+        document.getElementById('fc-cs-owner').value = ch.cs.owner;
+        document.getElementById('fc-cs-note').value = ch.cs.note;
+
+        document.getElementById('fc-rs-jl').value = ch.rs.jl || '';
+        document.getElementById('fc-rs-khatian').value = ch.rs.khatian;
+        document.getElementById('fc-rs-dag').value = ch.rs.dag;
+        document.getElementById('fc-rs-area').value = ch.rs.area;
+        document.getElementById('fc-rs-owner').value = ch.rs.owner;
+        document.getElementById('fc-rs-note').value = ch.rs.note;
+
+        document.getElementById('fc-sa-jl').value = ch.sa.jl || '';
+        document.getElementById('fc-sa-khatian').value = ch.sa.khatian;
+        document.getElementById('fc-sa-dag').value = ch.sa.dag;
+        document.getElementById('fc-sa-area').value = ch.sa.area;
+        document.getElementById('fc-sa-owner').value = ch.sa.owner;
+        document.getElementById('fc-sa-note').value = ch.sa.note;
+
+        document.getElementById('fc-brs-jl').value = ch.brs.jl || '';
+        document.getElementById('fc-brs-khatian').value = ch.brs.khatian;
+        document.getElementById('fc-brs-dag').value = ch.brs.dag;
+        document.getElementById('fc-brs-area').value = ch.brs.area;
+        document.getElementById('fc-brs-owner').value = ch.brs.owner;
+        document.getElementById('fc-brs-note').value = ch.brs.note;
+
+        document.getElementById('fc-mut-jl').value = ch.mutation.jl || '';
+        document.getElementById('fc-mut-khatian').value = ch.mutation.khatian;
+        document.getElementById('fc-mut-dag').value = ch.mutation.dag;
+        document.getElementById('fc-mut-area').value = ch.mutation.area;
+        document.getElementById('fc-mut-owner').value = ch.mutation.owner;
+        document.getElementById('fc-mut-case').value = ch.mutation.caseNo;
+        document.getElementById('fc-mut-note').value = ch.mutation.note;
+
+        const acq = normalizeAcq(record ? record.acquisition : null);
+        document.getElementById('fa-method').value = acq.method;
+        document.getElementById('fa-from').value = acq.fromWhom;
+        document.getElementById('fa-deed').value = acq.deedNo;
+        document.getElementById('fa-date').value = acq.date;
+
+        const disp = normalizeDisp(record ? record.disposal : null);
+        document.getElementById('fd-type').value = disp.type;
+        document.getElementById('fd-stage').value = disp.stage;
+        document.getElementById('fd-ref').value = disp.refNo;
+        document.getElementById('fd-party').value = disp.party;
+        document.getElementById('fd-area').value = disp.transferArea;
+        document.getElementById('fd-total').value = disp.totalAmount;
+        document.getElementById('fd-received').value = disp.receivedAmount;
+        document.getElementById('fd-note').value = disp.note;
+        updateDispDuePreview();
 
         state.editingNokshaData = record ? (record.nokshaData || '') : '';
         syncNokshaPreview('');
@@ -1703,6 +2370,16 @@
           </div>
 
           ${r.notes ? `<div class="text-xs text-slate-700 bg-amber-50/70 border border-amber-200 rounded-xl p-3"><strong>মন্তব্য / নোট:</strong> ${escapeHtml(r.notes)}</div>` : ''}
+
+          ${renderAcqDispHtml(r, false)}
+
+          <div class="pt-1">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-xs font-bold text-emerald-900">খতিয়ান ধারাবাহিকতা (CS → RS → SA → BS/BRS → নামজারি)</p>
+              <span class="text-[11px] font-semibold text-slate-500">${countFilledChainSteps(r)} / ৫ ধাপ</span>
+            </div>
+            ${renderChainHtml(r, false)}
+          </div>
 
           <div>
             <p class="text-xs font-bold text-slate-700 mb-2">সংযুক্ত নকশা / মৌজা ম্যাপ / PDF</p>
@@ -1803,6 +2480,8 @@
                 <tr><th>মন্তব্য / নোট</th><td colspan="3">${escapeHtml(r.notes || '-')}</td></tr>
               </tbody>
             </table>
+            ${renderAcqDispHtml(r, true)}
+            ${renderChainHtml(r, true)}
             ${r.nokshaData
               ? `<div style="margin-top:12px;">
                   <p style="font-weight:bold; font-size:11pt; margin-bottom:6px; text-align:center;">সংযুক্ত মৌজা নকশা / ম্যাপ</p>
@@ -1893,6 +2572,9 @@
                 annualTax: toNum(r.annualTax, 0),
                 dueAmount: toNum(r.dueAmount, 0),
                 notes: r.notes || '',
+                chain: normalizeChain(r.chain),
+                acquisition: normalizeAcq(r.acquisition),
+                disposal: normalizeDisp(r.disposal),
                 nokshaData: r.nokshaData || ''
               }));
               state.isDemo = false;
@@ -2086,6 +2768,8 @@
         document.getElementById('btn-cancel-form').addEventListener('click', closeFormModal);
         document.getElementById('f-total-area').addEventListener('input', updateOwnPreview);
         document.getElementById('f-share-pct').addEventListener('input', updateOwnPreview);
+        document.getElementById('fd-total').addEventListener('input', updateDispDuePreview);
+        document.getElementById('fd-received').addEventListener('input', updateDispDuePreview);
 
         document.getElementById('f-noksha-file').addEventListener('change', (e) => {
           const file = e.target.files?.[0];
@@ -2130,6 +2814,65 @@
             annualTax: toNum(document.getElementById('f-annual-tax').value, 0),
             dueAmount: toNum(document.getElementById('f-due-amount').value, 0),
             notes: document.getElementById('f-notes').value.trim(),
+            chain: {
+              cs: {
+                jl: document.getElementById('fc-cs-jl').value.trim(),
+                khatian: document.getElementById('fc-cs-khatian').value.trim(),
+                dag: document.getElementById('fc-cs-dag').value.trim(),
+                area: document.getElementById('fc-cs-area').value.trim(),
+                owner: document.getElementById('fc-cs-owner').value.trim(),
+                note: document.getElementById('fc-cs-note').value.trim()
+              },
+              rs: {
+                jl: document.getElementById('fc-rs-jl').value.trim(),
+                khatian: document.getElementById('fc-rs-khatian').value.trim(),
+                dag: document.getElementById('fc-rs-dag').value.trim(),
+                area: document.getElementById('fc-rs-area').value.trim(),
+                owner: document.getElementById('fc-rs-owner').value.trim(),
+                note: document.getElementById('fc-rs-note').value.trim()
+              },
+              sa: {
+                jl: document.getElementById('fc-sa-jl').value.trim(),
+                khatian: document.getElementById('fc-sa-khatian').value.trim(),
+                dag: document.getElementById('fc-sa-dag').value.trim(),
+                area: document.getElementById('fc-sa-area').value.trim(),
+                owner: document.getElementById('fc-sa-owner').value.trim(),
+                note: document.getElementById('fc-sa-note').value.trim()
+              },
+              brs: {
+                jl: document.getElementById('fc-brs-jl').value.trim(),
+                khatian: document.getElementById('fc-brs-khatian').value.trim(),
+                dag: document.getElementById('fc-brs-dag').value.trim(),
+                area: document.getElementById('fc-brs-area').value.trim(),
+                owner: document.getElementById('fc-brs-owner').value.trim(),
+                note: document.getElementById('fc-brs-note').value.trim()
+              },
+              mutation: {
+                jl: document.getElementById('fc-mut-jl').value.trim(),
+                khatian: document.getElementById('fc-mut-khatian').value.trim(),
+                caseNo: document.getElementById('fc-mut-case').value.trim(),
+                dag: document.getElementById('fc-mut-dag').value.trim(),
+                area: document.getElementById('fc-mut-area').value.trim(),
+                owner: document.getElementById('fc-mut-owner').value.trim(),
+                note: document.getElementById('fc-mut-note').value.trim()
+              }
+            },
+            acquisition: {
+              method: document.getElementById('fa-method').value,
+              fromWhom: document.getElementById('fa-from').value.trim(),
+              deedNo: document.getElementById('fa-deed').value.trim(),
+              date: document.getElementById('fa-date').value.trim()
+            },
+            disposal: {
+              type: document.getElementById('fd-type').value,
+              stage: document.getElementById('fd-stage').value,
+              refNo: document.getElementById('fd-ref').value.trim(),
+              party: document.getElementById('fd-party').value.trim(),
+              transferArea: toNum(document.getElementById('fd-area').value, 0),
+              totalAmount: toNum(document.getElementById('fd-total').value, 0),
+              receivedAmount: toNum(document.getElementById('fd-received').value, 0),
+              note: document.getElementById('fd-note').value.trim()
+            },
             nokshaData: state.editingNokshaData || ''
           };
 
@@ -2304,6 +3047,164 @@
       }
 
 
+      // Real-Time Cloud Sync (Firebase Firestore — Desktop <-> Mobile)
+      const SYNC_CFG_KEY = 'jomi_hisab_cloud_sync_v1';
+      let syncState = {
+        db: null,
+        unsubscribe: null,
+        connected: false,
+        applyingRemote: false,
+        syncCode: '',
+        pushTimer: null
+      };
+
+      function updateSyncUI(statusText, tone = 'off') {
+        const pill = document.getElementById('sync-status-pill');
+        const badge = document.getElementById('sync-header-badge');
+        if (pill) {
+          pill.textContent = statusText;
+          if (tone === 'on') {
+            pill.className = 'self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0';
+          } else if (tone === 'busy') {
+            pill.className = 'self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0';
+          } else if (tone === 'err') {
+            pill.className = 'self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200 shrink-0';
+          } else {
+            pill.className = 'self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0';
+          }
+        }
+        if (badge) {
+          badge.classList.toggle('hidden', tone !== 'on');
+        }
+      }
+
+      function saveSyncCfg(cfg) {
+        try { localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      }
+
+      function loadSyncCfg() {
+        try {
+          const raw = localStorage.getItem(SYNC_CFG_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+      }
+
+      function sanitizeForCloud(records) {
+        // Keep cloud doc well under Firestore's 1MB limit by stripping very large base64 images
+        return records.map(r => {
+          const copy = { ...r };
+          if (typeof copy.nokshaData === 'string' && copy.nokshaData.length > 90000) {
+            copy.nokshaData = '';
+          }
+          return copy;
+        });
+      }
+
+      async function pushRecordsToCloud(showMsg = false) {
+        if (!syncState.connected || !syncState.db || !syncState.syncCode || syncState.applyingRemote) return;
+        try {
+          updateSyncUI('সিঙ্ক হচ্ছে...', 'busy');
+          const clean = sanitizeForCloud(state.records);
+          await syncState.db.collection('jomi_hisab_sync').doc(syncState.syncCode).set({
+            records: clean,
+            updatedAt: Date.now(),
+            isDemo: Boolean(state.isDemo)
+          });
+          updateSyncUI('সিঙ্ক চালু (Live)', 'on');
+          if (showMsg) showToast('সব তথ্য ক্লাউডে আপডেট হয়েছে—অন্য ডিভাইসেও চলে যাবে!');
+        } catch (err) {
+          updateSyncUI('সিঙ্ক ত্রুটি', 'err');
+          if (showMsg) showToast('ক্লাউড সিঙ্ক ব্যর্থ: ' + (err.message || 'সেটিংস যাচাই করুন'), 'error');
+        }
+      }
+
+      function scheduleCloudPush() {
+        if (!syncState.connected || syncState.applyingRemote) return;
+        clearTimeout(syncState.pushTimer);
+        syncState.pushTimer = setTimeout(() => pushRecordsToCloud(false), 600);
+      }
+
+      function connectCloudSync(cfg, auto = false) {
+        if (!cfg || !cfg.apiKey || !cfg.projectId || !cfg.syncCode) {
+          if (!auto) showToast('সিঙ্ক কোড, API Key এবং Project ID পূরণ করুন।', 'error');
+          return;
+        }
+        if (typeof firebase === 'undefined' || !firebase.firestore) {
+          updateSyncUI('Firebase লোড হয়নি', 'err');
+          if (!auto) showToast('ইন্টারনেট সংযোগ চালু আছে কি না যাচাই করুন।', 'error');
+          return;
+        }
+        try {
+          disconnectCloudSync(true);
+          const appName = 'jomiSyncApp';
+          let app;
+          if (firebase.apps && firebase.apps.some(a => a.name === appName)) {
+            app = firebase.app(appName);
+          } else {
+            app = firebase.initializeApp({
+              apiKey: cfg.apiKey,
+              projectId: cfg.projectId,
+              authDomain: `${cfg.projectId}.firebaseapp.com`,
+              appId: cfg.appId || ''
+            }, appName);
+          }
+          const db = app.firestore();
+          syncState.db = db;
+          syncState.syncCode = cfg.syncCode;
+          syncState.connected = true;
+          saveSyncCfg(cfg);
+          updateSyncUI('সংযুক্ত হচ্ছে...', 'busy');
+
+          const docRef = db.collection('jomi_hisab_sync').doc(cfg.syncCode);
+          syncState.unsubscribe = docRef.onSnapshot((snap) => {
+            updateSyncUI('সিঙ্ক চালু (Live)', 'on');
+            if (!snap.exists) {
+              if (!auto && state.records.length > 0) pushRecordsToCloud(false);
+              return;
+            }
+            const data = snap.data();
+            if (!data || !Array.isArray(data.records)) return;
+            const localTime = new Date(state.lastUpdated).getTime() || 0;
+            const remoteTime = Number(data.updatedAt) || 0;
+            if (remoteTime > localTime || (auto && data.records.length > 0 && state.isDemo && !data.isDemo)) {
+              syncState.applyingRemote = true;
+              state.records = data.records.map(r => ({ ...r, chain: normalizeChain(r.chain) }));
+              state.isDemo = Boolean(data.isDemo);
+              state.lastUpdated = new Date(remoteTime || Date.now()).toISOString();
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.records));
+                localStorage.setItem(META_KEY, JSON.stringify({ isDemo: state.isDemo, lastUpdated: state.lastUpdated }));
+              } catch (e) {}
+              renderAll();
+              syncState.applyingRemote = false;
+              showToast('অন্য ডিভাইস থেকে নতুন তথ্য আপডেট হয়েছে!', 'info');
+            }
+          }, (err) => {
+            updateSyncUI('সিঙ্ক ত্রুটি', 'err');
+            if (!auto) showToast('ক্লাউড সংযোগ ব্যর্থ: ' + (err.message || 'Firestore rules দেখুন'), 'error');
+          });
+          if (!auto) showToast('রিয়েল-টাইম সিঙ্ক চালু হয়েছে!');
+        } catch (err) {
+          updateSyncUI('সিঙ্ক ত্রুটি', 'err');
+          if (!auto) showToast('সংযোগে সমস্যা: ' + (err.message || ''), 'error');
+        }
+      }
+
+      function disconnectCloudSync(silent = false) {
+        if (syncState.unsubscribe) {
+          try { syncState.unsubscribe(); } catch (e) {}
+          syncState.unsubscribe = null;
+        }
+        syncState.connected = false;
+        syncState.db = null;
+        if (!silent) {
+          try { localStorage.removeItem(SYNC_CFG_KEY); } catch (e) {}
+          updateSyncUI('অফলাইন (সিঙ্ক বন্ধ)', 'off');
+          showToast('ক্লাউড সিঙ্ক বন্ধ করা হয়েছে।', 'info');
+        }
+      }
+
+
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
@@ -2314,6 +3215,26 @@
       switchTab('dashboard');
       renderAll();
       loadDocsFromDB();
+
+      // Bind Cloud Sync Controls
+      const savedSyncCfg = loadSyncCfg();
+      if (savedSyncCfg) {
+        document.getElementById('sync-code').value = savedSyncCfg.syncCode || '';
+        document.getElementById('sync-api-key').value = savedSyncCfg.apiKey || '';
+        document.getElementById('sync-project-id').value = savedSyncCfg.projectId || '';
+        document.getElementById('fc-sync-app-id').value = savedSyncCfg.appId || '';
+        connectCloudSync(savedSyncCfg, true);
+      }
+      document.getElementById('btn-sync-connect').addEventListener('click', () => {
+        connectCloudSync({
+          syncCode: document.getElementById('sync-code').value.trim(),
+          apiKey: document.getElementById('sync-api-key').value.trim(),
+          projectId: document.getElementById('sync-project-id').value.trim(),
+          appId: document.getElementById('fc-sync-app-id').value.trim()
+        }, false);
+      });
+      document.getElementById('btn-sync-push').addEventListener('click', () => pushRecordsToCloud(true));
+      document.getElementById('btn-sync-disconnect').addEventListener('click', () => disconnectCloudSync(false));
     })();
   </script>
 </body>
