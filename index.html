@@ -3,16 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#065f46" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="জমি হিসাব" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" href="icon-192.png" type="image/png" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
   <title>ভূমি ও জমি-জমার হিসাব | খতিয়ান, দাগ, অংশ, নকশা ও খাজনা ব্যবস্থাপনা</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <style>
@@ -58,6 +52,13 @@
       @page {
         size: A4 portrait;
         margin: 12mm;
+      }
+      @page rpt-landscape {
+        size: A4 landscape;
+        margin: 8mm;
+      }
+      body.print-landscape #print-all-view {
+        page: rpt-landscape;
       }
       body {
         background: #ffffff !important;
@@ -113,6 +114,8 @@
 
     .print-only { display: none; }
   </style>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#065f46" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -165,6 +168,7 @@
         <button data-tab="records" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition">জমি ও খতিয়ান</button>
         <button data-tab="noksha" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition">নকশা ও PDF ফাইল</button>
         <button data-tab="khajna" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition">খাজনা হিসাব</button>
+        <button data-tab="report" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition">রিপোর্ট মডিউল</button>
         <button data-tab="data" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 transition">ইমপোর্ট / ব্যাকআপ</button>
       </div>
     </nav>
@@ -544,11 +548,73 @@
         </div>
       </div>
     </section>
+
+    <!-- TAB: REPORT MODULE (BRS / SA / Name / River / Emerged Land) -->
+    <section id="tab-report" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">রিপোর্ট মডিউল (দলিল, SA / BRS দাগ-খতিয়ান, নদীতে ও জাগছে)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">বিভিন্নভাবে গ্রুপ করে রিপোর্ট দেখুন, প্রিন্ট করুন এবং প্রয়োজনে সরাসরি মূল ডাটা সম্পাদনা করুন।</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="btn-rpt-add" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">+ নতুন সারি</button>
+            <button id="btn-rpt-pdf" type="button" class="px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold">PDF দেখুন / সেভ</button>
+            <button id="btn-rpt-xlsx" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Excel (.xlsx)</button>
+            <button id="btn-rpt-print" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">রিপোর্ট প্রিন্ট</button>
+            <button id="btn-rpt-csv" type="button" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold">CSV ডাউনলোড</button>
+            <button id="btn-rpt-reset" type="button" class="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-medium">মূল শিট রিসেট</button>
+          </div>
+        </div>
+
+        <!-- KPI strip -->
+        <div id="rpt-kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+
+        <!-- Owner & Status (Mutation / Emerged / River) Deduplicated Summary -->
+        <div id="rpt-owner-summary" class="space-y-2.5"></div>
+
+        <!-- Report Mode Pills -->
+        <div id="rpt-mode-bar" class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+          <button type="button" data-rpt-mode="all" class="rpt-mode-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition">সব তালিকা</button>
+          <button type="button" data-rpt-mode="brs" class="rpt-mode-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition">BRS দাগ ও খতিয়ান</button>
+          <button type="button" data-rpt-mode="sa" class="rpt-mode-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition">SA দাগ ও খতিয়ান</button>
+          <button type="button" data-rpt-mode="name" class="rpt-mode-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition">নাম অনুযায়ী</button>
+          <button type="button" data-rpt-mode="river" class="rpt-mode-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition">নদীতে</button>
+          <button type="button" data-rpt-mode="emerged" class="rpt-mode-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition">জাগছে</button>
+          <button type="button" data-rpt-mode="ka_khas" class="rpt-mode-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition">"ক" তালিকা / খাস</button>
+        </div>
+
+        <!-- Search & Filters -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <input id="rpt-search" type="text" placeholder="দলিল, SA/BRS দাগ, খতিয়ান, নাম বা মন্তব্য খুঁজুন..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
+          <select id="rpt-filter-deed" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white">
+            <option value="">সকল দলিল</option>
+          </select>
+          <select id="rpt-filter-status" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white">
+            <option value="">সকল অবস্থা (নদীতে/জাগছে)</option>
+            <option value="জাগছে">জাগছে</option>
+            <option value="নদীতে">নদীতে</option>
+            <option value="বিক্রিত">বিক্রিত</option>
+            <option value="অন্যান্য">অন্যান্য</option>
+          </select>
+          <select id="rpt-filter-cat" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white">
+            <option value="">সকল ধরন (নামজারি/খাস)</option>
+            <option value="নামজারি">নামজারি</option>
+            <option value='"ক" তালিকাভুক্ত'>"ক" তালিকাভুক্ত</option>
+            <option value="খাস খতিয়ান">খাস খতিয়ান</option>
+          </select>
+        </div>
+        <div id="rpt-count-bar" class="text-xs text-slate-600 font-medium"></div>
+      </div>
+
+      <!-- Report Output Area (Flat Table or Grouped Cards) -->
+      <div id="rpt-content" class="space-y-4"></div>
+    </section>
   </main>
 
   <!-- Mobile Bottom Navigation -->
   <nav class="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] pb-safe">
-    <div class="grid grid-cols-5 h-16" id="mobile-tabs">
+    <div class="grid grid-cols-6 h-16" id="mobile-tabs">
       <button data-tab="dashboard" class="m-tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0h6"/></svg>
         <span>হোম</span>
@@ -565,7 +631,11 @@
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
         <span>খাজনা</span>
       </button>
-      <button data-tab="data" class="m-tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium">
+      <button data-tab="report" class="m-tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18M7 6h10a2 2 0 012 2v8a2 2 0 01-2 2H7a2 2 0 01-2-2V8a2 2 0 012-2z"/></svg>
+        <span>রিপোর্ট</span>
+      </button>
+      <button data-tab="data" class="m-tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
         <span>ডেটা</span>
       </button>
@@ -964,6 +1034,95 @@
         <div class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
           টিপস: PWA ইনস্টল ও অফলাইনে ব্যবহারের জন্য সাথে দেওয়া <strong>jomi_hisab_pwa.zip</strong> ফাইলটি আপনার কম্পিউটারে এক্সট্রাক্ট করে লোকাল সার্ভার অথবা যেকোনো ফ্রি হোস্টিং (যেমন Netlify Drop বা GitHub Pages) এ আপলোড করে খুলুন।
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REPORT ROW EDIT / ADD MODAL -->
+  <div id="modal-rpt-form" class="no-print fixed inset-0 z-[58] hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-[2px]">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-emerald-900 text-white flex items-center justify-between">
+        <h3 id="rpt-modal-title" class="text-base font-bold">রিপোর্টের তথ্য সম্পাদনা</h3>
+        <button id="btn-close-rpt-form" type="button" class="w-8 h-8 rounded-full hover:bg-emerald-800 flex items-center justify-center text-white text-lg">✕</button>
+      </div>
+      <form id="rpt-form" class="overflow-y-auto p-5 space-y-3 text-sm">
+        <input type="hidden" id="rf-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">দলিল নম্বর / দলিল গ্রহীতা *</label>
+          <input id="rf-deed" required type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">SA খতিয়ান</label><input id="rf-sa-k" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">SA দাগ</label><input id="rf-sa-d" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">SA মোট জমি</label><input id="rf-sa-tot" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">দলিল গ্রহীতার জমি</label><input id="rf-sa-sh" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">BRS খতিয়ান</label><input id="rf-brs-k" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">BRS দাগ</label><input id="rf-brs-d" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">রেকর্ডীয় জমি</label><input id="rf-brs-rec" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">BRS প্রাপ্য জমি</label><input id="rf-brs-sh" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">অবস্থার ধরন (নদীতে/জাগছে)</label>
+            <select id="rf-st-grp" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white">
+              <option value="জাগছে">জাগছে</option>
+              <option value="নদীতে">নদীতে</option>
+              <option value="বিক্রিত">বিক্রিত</option>
+              <option value="অন্যান্য">অন্যান্য</option>
+            </select>
+          </div>
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">অবস্থার বিস্তারিত বিবরণ</label><input id="rf-st-txt" type="text" placeholder="যেমন: পুরাপুরি জাগসে / নদীতে" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">শ্রেণি / তালিকা</label>
+            <select id="rf-cat-grp" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white">
+              <option value="নামজারি">নামজারি</option>
+              <option value='"ক" তালিকাভুক্ত'>"ক" তালিকাভুক্ত</option>
+              <option value="খাস খতিয়ান">খাস খতিয়ান</option>
+              <option value="অন্যান্য">অন্যান্য</option>
+            </select>
+          </div>
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">শ্রেণির বিস্তারিত / অন্য খতিয়ান</label><input id="rf-cat-txt" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">নামজারি খতিয়ান নং</label><input id="rf-mut-k" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">নামজারি জমির পরিমাণ</label><input id="rf-mut-area" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+          <div class="col-span-2 sm:col-span-1"><label class="block text-[11px] font-bold text-slate-700 mb-1">নামজারি খতিয়ানের নাম</label><input id="rf-mut-name" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">রেজাউল করিম %</label><input id="rf-rez" type="text" placeholder="যেমন: 0.66 বা 1" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+          <div><label class="block text-[11px] font-bold text-slate-700 mb-1">আলেয়া খানম %</label><input id="rf-ale" type="text" placeholder="যেমন: 0.34" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /></div>
+        </div>
+        <div><label class="block text-[11px] font-bold text-slate-700 mb-1">মন্তব্য</label><textarea id="rf-note" rows="2" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs"></textarea></div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <button type="button" id="btn-cancel-rpt-form" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50">বাতিল</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">সংরক্ষণ করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- REPORT PDF PREVIEW MODAL -->
+  <div id="modal-rpt-pdf" class="no-print fixed inset-0 z-[59] hidden items-center justify-center bg-slate-900/70 p-2 sm:p-4 backdrop-blur-[2px]">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-emerald-900 text-white">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-bold truncate">রিপোর্ট PDF প্রিভিউ ও ডাউনলোড</h3>
+          <p class="text-[11px] text-emerald-100">বাংলা যুক্তাক্ষর নির্ভুলভাবে রাখতে নিচের "প্রিন্ট / PDF সেভ করুন" ক্লিক করে Destination → Save as PDF নির্বাচন করুন।</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <select id="rpt-pdf-orient" class="px-2.5 py-1.5 rounded-lg bg-emerald-800 text-white border border-emerald-700 text-xs font-medium">
+            <option value="landscape" selected>A4 ল্যান্ডস্কেপ (প্রশস্ত)</option>
+            <option value="portrait">A4 পোর্ট্রেট</option>
+          </select>
+          <button id="btn-rpt-pdf-print" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">প্রিন্ট / PDF সেভ করুন</button>
+          <button id="btn-rpt-pdf-newwin" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold">নতুন ট্যাবে</button>
+          <button id="btn-close-rpt-pdf" type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-base font-bold leading-none" aria-label="বন্ধ করুন">×</button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-auto bg-slate-200 p-3 sm:p-5">
+        <div id="rpt-pdf-preview-sheet" class="mx-auto bg-white shadow-lg border border-slate-300 rounded-sm p-4 sm:p-6 transition-all" style="max-width: 1120px;"></div>
       </div>
     </div>
   </div>
@@ -3205,8 +3364,1400 @@
       }
 
 
-      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      // ============================================
+      // REPORT MODULE (Excel sheet: SA/BRS/Name/River/Emerged)
+      // ============================================
+      const REPORT_STORAGE_KEY = 'jomi_hisab_report_v3';
+      const INITIAL_REPORT_ROWS = [
+      {
+            "id": "rpt-1",
+            "srcRow": 3,
+            "deed": "২৬৯৯ রশিদা বেগম",
+            "saKhatian": "666",
+            "saDag": "458",
+            "saTotalArea": "46",
+            "saDeedShare": "3.86",
+            "saDeedShareNum": 3.86,
+            "brsDag": "475",
+            "brsKhatian": "423",
+            "brsRecorded": "৬.৪৩/.৩৯",
+            "brsShareText": "3.86",
+            "brsShareNum": 3.86,
+            "statusText": "জাগছে অনেক উপরে খামারেরধ্যে",
+            "statusGroup": "জাগছে",
+            "categoryText": "(অন্য খতিয়ান ১১,৬৪)",
+            "categoryGroup": "(অন্য খতিয়ান ১১,৬৪)",
+            "mutKhatian": "1252",
+            "mutArea": "15.795",
+            "mutAreaNum": 15.795,
+            "mutName": "রেজাউল করিম ও আলেয়া খানম",
+            "rezaulPct": "0.66",
+            "aleyaPct": "0.34",
+            "note": "৪৫৮ দাগ সুচিতে নাই (456,448 ছাপা হয়েছে) ৪৫৮ দাগ সুচিতে নাই (456,448 ছাপা হয়েছে)"
+      },
+      {
+            "id": "rpt-2",
+            "srcRow": 4,
+            "deed": "২৬৯৯ রশিদা বেগম",
+            "saKhatian": "666",
+            "saDag": "639",
+            "saTotalArea": "37",
+            "saDeedShare": "3.12",
+            "saDeedShareNum": 3.12,
+            "brsDag": "746",
+            "brsKhatian": "1",
+            "brsRecorded": ".৬১/",
+            "brsShareText": "5.14",
+            "brsShareNum": 5.14,
+            "statusText": "জাগছে অনেক উপরে খামারেরধ্যে",
+            "statusGroup": "জাগছে",
+            "categoryText": "\"ক\" তালিকা ভুক্ত।  (অন্য খতিয়ান ৭৫৯)",
+            "categoryGroup": "\"ক\" তালিকাভুক্ত",
+            "mutKhatian": "",
+            "mutArea": "",
+            "mutAreaNum": 0.0,
+            "mutName": "",
+            "rezaulPct": "",
+            "aleyaPct": "",
+            "note": "৬৩৯  দাগ সুচিতে নাই আছে ৬৫০ দাগ ৬৩৯  দাগ সুচিতে নাই আছে ৬৫০ দাগ"
+      },
+      {
+            "id": "rpt-3",
+            "srcRow": 5,
+            "deed": "২৬৯৯ রশিদা বেগম",
+            "saKhatian": "666",
+            "saDag": "650",
+            "saTotalArea": "24",
+            "saDeedShare": "2.02",
+            "saDeedShareNum": 2.02,
+            "brsDag": "746",
+            "brsKhatian": "1",
+            "brsRecorded": ".৬১/",
+            "brsShareText": "5.14",
+            "brsShareNum": 5.14,
+            "statusText": "জাগছে অনেক উপরে খামারেরধ্যে",
+            "statusGroup": "জাগছে",
+            "categoryText": "\"ক\" তালিকা ভুক্ত।  (অন্য খতিয়ান ৭৫৯)",
+            "categoryGroup": "\"ক\" তালিকাভুক্ত",
+            "mutKhatian": "",
+            "mutArea": "",
+            "mutAreaNum": 0.0,
+            "mutName": "",
+            "rezaulPct": "",
+            "aleyaPct": "",
+            "note": ""
+      },
+      {
+            "id": "rpt-4",
+            "srcRow": 6,
+            "deed": "২৬৯৯ রশিদা বেগম",
+            "saKhatian": "666",
+            "saDag": "969",
+            "saTotalArea": "77",
+            "saDeedShare": "6.47",
+            "saDeedShareNum": 6.47,
+            "brsDag": "686",
+            "brsKhatian": "423",
+            "brsRecorded": "১.৩৩/৩৭",
+            "brsShareText": "১০",
+            "brsShareNum": 10.0,
+            "statusText": "নদীতে",
+            "statusGroup": "নদীতে",
+            "categoryText": "\"ক\" তালিকা ভুক্ত।  (অন্য খতিয়ান ৪৬৪,৫১০)",
+            "categoryGroup": "\"ক\" তালিকাভুক্ত",
+            "mutKhatian": "",
+            "mutArea": "",
+            "mutAreaNum": 0.0,
+            "mutName": "",
+            "rezaulPct": "",
+            "aleyaPct": "",
+            "note": ""
+      },
+      {
+            "id": "rpt-5",
+            "srcRow": 7,
+            "deed": "২৬৯৯ রশিদা বেগম",
+            "saKhatian": "666",
+            "saDag": "970",
+            "saTotalArea": "42",
+            "saDeedShare": "3.53",
+            "saDeedShareNum": 3.53,
+            "brsDag": "686",
+            "brsKhatian": "423",
+            "brsRecorded": "১.৩৩/৩৭",
+            "brsShareText": "১০",
+            "brsShareNum": 10.0,
+            "statusText": "নদীতে",
+            "statusGroup": "নদীতে",
+            "categoryText": "\"ক\" তালিকা ভুক্ত।  (অন্য খতিয়ান ৪৬৪,৫১০)",
+            "categoryGroup": "\"ক\" তালিকাভুক্ত",
+            "mutKhatian": "",
+            "mutArea": "",
+            "mutAreaNum": 0.0,
+            "mutName": "",
+            "rezaulPct": "",
+            "aleyaPct": "",
+            "note": ""
+      },
+      {
+            "id": "rpt-6",
+            "srcRow": 9,
+            "deed": "২৬৯৯ রশিদা বেগম",
+            "saKhatian": "443",
+            "saDag": "951",
+            "saTotalArea": "14",
+            "saDeedShare": "৭",
+            "saDeedShareNum": 7.0,
+            "brsDag": "1623",
+            "brsKhatian": "416",
+            "brsRecorded": "32",
+            "brsShareText": "১৬",
+            "brsShareNum": 16.0,
+            "statusText": "পুরাপুরি জাগসে",
+            "statusGroup": "জাগছে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1064",
+            "mutArea": "16",
+            "mutAreaNum": 16.0,
+            "mutName": "রেজাউল করিম ও আলেয়া খানম",
+            "rezaulPct": "0.66",
+            "aleyaPct": "0.34",
+            "note": ""
+      },
+      {
+            "id": "rpt-7",
+            "srcRow": 10,
+            "deed": "২৬৯৯ রশিদা বেগম",
+            "saKhatian": "414",
+            "saDag": "952",
+            "saTotalArea": "17",
+            "saDeedShare": "৯",
+            "saDeedShareNum": 9.0,
+            "brsDag": "1623",
+            "brsKhatian": "416",
+            "brsRecorded": "32",
+            "brsShareText": "১৬",
+            "brsShareNum": 16.0,
+            "statusText": "পুরাপুরি জাগসে",
+            "statusGroup": "জাগছে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1064",
+            "mutArea": "16",
+            "mutAreaNum": 16.0,
+            "mutName": "রেজাউল করিম ও আলেয়া খানম",
+            "rezaulPct": "0.66",
+            "aleyaPct": "0.34",
+            "note": ""
+      },
+      {
+            "id": "rpt-8",
+            "srcRow": 11,
+            "deed": "২৬৯৯ রশিদা বেগম",
+            "saKhatian": "486",
+            "saDag": "993",
+            "saTotalArea": "7",
+            "saDeedShare": "৩.৫",
+            "saDeedShareNum": 3.5,
+            "brsDag": "699",
+            "brsKhatian": "416",
+            "brsRecorded": "26",
+            "brsShareText": "৩.৫",
+            "brsShareNum": 3.5,
+            "statusText": "পুরাপুরি জাগসে",
+            "statusGroup": "জাগছে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1064",
+            "mutArea": "11",
+            "mutAreaNum": 11.0,
+            "mutName": "রেজাউল করিম ও আলেয়া খানম",
+            "rezaulPct": "0.66",
+            "aleyaPct": "0.34",
+            "note": ""
+      },
+      {
+            "id": "rpt-9",
+            "srcRow": 12,
+            "deed": "২৬৯৯ রশিদা বেগম",
+            "saKhatian": "483",
+            "saDag": "993",
+            "saTotalArea": "15",
+            "saDeedShare": "৭.৫",
+            "saDeedShareNum": 7.5,
+            "brsDag": "699",
+            "brsKhatian": "417",
+            "brsRecorded": "39",
+            "brsShareText": "৭.৫",
+            "brsShareNum": 7.5,
+            "statusText": "পুরাপুরি জাগসে",
+            "statusGroup": "জাগছে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1064",
+            "mutArea": "11",
+            "mutAreaNum": 11.0,
+            "mutName": "রেজাউল করিম ও আলেয়া খানম",
+            "rezaulPct": "0.66",
+            "aleyaPct": "0.34",
+            "note": ""
+      },
+      {
+            "id": "rpt-10",
+            "srcRow": 16,
+            "deed": "২৬৯৫ আলতাফ হোসেন ও রেজাউল করিম",
+            "saKhatian": "107",
+            "saDag": "636",
+            "saTotalArea": "39",
+            "saDeedShare": "",
+            "saDeedShareNum": 0.0,
+            "brsDag": "724",
+            "brsKhatian": "416",
+            "brsRecorded": "37",
+            "brsShareText": "১৮.৫",
+            "brsShareNum": 18.5,
+            "statusText": "পুরাপুরি জাগসে",
+            "statusGroup": "জাগছে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1082",
+            "mutArea": "18.5",
+            "mutAreaNum": 18.5,
+            "mutName": "রেজাউল করিম",
+            "rezaulPct": "1",
+            "aleyaPct": "",
+            "note": "এস এ দাগ ৬৩৬ সুচিতে নাই। (আছে ৩৬৩) এস এ দাগ ৬৩৬ সুচিতে নাই। (আছে ৩৬৩)"
+      },
+      {
+            "id": "rpt-11",
+            "srcRow": 17,
+            "deed": "২৬৯৫ আলতাফ হোসেন ও রেজাউল করিম",
+            "saKhatian": "107",
+            "saDag": "949",
+            "saTotalArea": "49",
+            "saDeedShare": "",
+            "saDeedShareNum": 0.0,
+            "brsDag": "745",
+            "brsKhatian": "416",
+            "brsRecorded": "51",
+            "brsShareText": "২৫.৫",
+            "brsShareNum": 25.5,
+            "statusText": "নদীতে",
+            "statusGroup": "নদীতে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1082",
+            "mutArea": "25.5",
+            "mutAreaNum": 25.5,
+            "mutName": "রেজাউল করিম",
+            "rezaulPct": "1",
+            "aleyaPct": "",
+            "note": ""
+      },
+      {
+            "id": "rpt-12",
+            "srcRow": 19,
+            "deed": "২৬৯৫ আলতাফ হোসেন ও রেজাউল করিম",
+            "saKhatian": "277",
+            "saDag": "982",
+            "saTotalArea": "41",
+            "saDeedShare": "২০.৫",
+            "saDeedShareNum": 20.5,
+            "brsDag": "667",
+            "brsKhatian": "416",
+            "brsRecorded": "44",
+            "brsShareText": "২০.৫",
+            "brsShareNum": 20.5,
+            "statusText": "পুরাপুরি জাগসে",
+            "statusGroup": "জাগছে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1082",
+            "mutArea": "20.5",
+            "mutAreaNum": 20.5,
+            "mutName": "রেজাউল করিম",
+            "rezaulPct": "1",
+            "aleyaPct": "",
+            "note": "এস এ দাগ ৯৮২ সুচিতে নাই। (আছে ৯৭৯) এস এ দাগ ৯৮২ সুচিতে নাই। (আছে ৯৭৯)"
+      },
+      {
+            "id": "rpt-13",
+            "srcRow": 20,
+            "deed": "২৬৯৫ আলতাফ হোসেন ও রেজাউল করিম",
+            "saKhatian": "667",
+            "saDag": "৯৭০/১৩১৭",
+            "saTotalArea": "23",
+            "saDeedShare": "১১.৫",
+            "saDeedShareNum": 11.5,
+            "brsDag": "686",
+            "brsKhatian": "423",
+            "brsRecorded": "37",
+            "brsShareText": "১১.৫",
+            "brsShareNum": 11.5,
+            "statusText": "নদীতে",
+            "statusGroup": "নদীতে",
+            "categoryText": "\"ক\" তালিকা ভুক্ত।",
+            "categoryGroup": "\"ক\" তালিকাভুক্ত",
+            "mutKhatian": "",
+            "mutArea": "",
+            "mutAreaNum": 0.0,
+            "mutName": "",
+            "rezaulPct": "",
+            "aleyaPct": "",
+            "note": "এস এ দাগ নং ৯৭০/১৩১৭ সুচীতে নাই। ৪২৩ খতিয়ানে ৬৮৬ দাগ ৯৭০ থেকে এক বার আছে। এস এ দাগ নং ৯৭০/১৩১৭ সুচীতে নাই। ৪২৩ খতিয়ানে ৬৮৬ দাগ ৯৭০ থেকে এক বার আছে।"
+      },
+      {
+            "id": "rpt-14",
+            "srcRow": 23,
+            "deed": "২৬৯৮ আলতাফ হোসেন",
+            "saKhatian": "949",
+            "saDag": "1052",
+            "saTotalArea": "94",
+            "saDeedShare": "",
+            "saDeedShareNum": 0.0,
+            "brsDag": "576",
+            "brsKhatian": "416",
+            "brsRecorded": "51",
+            "brsShareText": "২৫.৫",
+            "brsShareNum": 25.5,
+            "statusText": "পুরাপুরি জাগসে",
+            "statusGroup": "জাগছে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1082",
+            "mutArea": "25.5",
+            "mutAreaNum": 25.5,
+            "mutName": "রেজাউল করিম",
+            "rezaulPct": "1",
+            "aleyaPct": "",
+            "note": "খতিয়ানে ভুলে ৬৭৬ হয়েছে সুচীতে ঠিকআছে। খতিয়ানে ভুলে ৬৭৬ হয়েছে সুচীতে ঠিকআছে।"
+      },
+      {
+            "id": "rpt-15",
+            "srcRow": 24,
+            "deed": "২৬৯৮ আলতাফ হোসেন",
+            "saKhatian": "949",
+            "saDag": "1081",
+            "saTotalArea": "62",
+            "saDeedShare": "",
+            "saDeedShareNum": 0.0,
+            "brsDag": "585",
+            "brsKhatian": "416",
+            "brsRecorded": "27",
+            "brsShareText": "১৩.৫",
+            "brsShareNum": 13.5,
+            "statusText": "নদীতে",
+            "statusGroup": "নদীতে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1186",
+            "mutArea": "13.5",
+            "mutAreaNum": 13.5,
+            "mutName": "রেজাউল করিম",
+            "rezaulPct": "1",
+            "aleyaPct": "",
+            "note": "দলিলে ভুল এস এ ১০৬১ এর বদলে ১০৮১ হয়েছে। দলিলে ভুল এস এ ১০৬১ এর বদলে ১০৮১ হয়েছে।"
+      },
+      {
+            "id": "rpt-16",
+            "srcRow": 25,
+            "deed": "২৬৯৮ আলতাফ হোসেন",
+            "saKhatian": "949",
+            "saDag": "1080",
+            "saTotalArea": "68",
+            "saDeedShare": "",
+            "saDeedShareNum": 0.0,
+            "brsDag": "541",
+            "brsKhatian": "1",
+            "brsRecorded": "খাস খতিয়ান",
+            "brsShareText": "৩০.০",
+            "brsShareNum": 30.0,
+            "statusText": "বিক্রিত",
+            "statusGroup": "বিক্রিত",
+            "categoryText": "খাস খতিয়ান",
+            "categoryGroup": "খাস খতিয়ান",
+            "mutKhatian": "",
+            "mutArea": "",
+            "mutAreaNum": 0.0,
+            "mutName": "",
+            "rezaulPct": "0",
+            "aleyaPct": "",
+            "note": ""
+      },
+      {
+            "id": "rpt-17",
+            "srcRow": 26,
+            "deed": "২৬৯৮ আলতাফ হোসেন",
+            "saKhatian": "949",
+            "saDag": "১০৮০/১৪১৬",
+            "saTotalArea": "52",
+            "saDeedShare": "",
+            "saDeedShareNum": 0.0,
+            "brsDag": "591",
+            "brsKhatian": "1",
+            "brsRecorded": "খাস খতিয়ান",
+            "brsShareText": "৩০.০",
+            "brsShareNum": 30.0,
+            "statusText": "বিক্রিত",
+            "statusGroup": "বিক্রিত",
+            "categoryText": "খাস খতিয়ান",
+            "categoryGroup": "খাস খতিয়ান",
+            "mutKhatian": "",
+            "mutArea": "",
+            "mutAreaNum": 0.0,
+            "mutName": "",
+            "rezaulPct": "0",
+            "aleyaPct": "",
+            "note": ""
+      },
+      {
+            "id": "rpt-18",
+            "srcRow": 28,
+            "deed": "২৬৯৮ আলতাফ হোসেন",
+            "saKhatian": "278",
+            "saDag": "979",
+            "saTotalArea": "30",
+            "saDeedShare": "",
+            "saDeedShareNum": 0.0,
+            "brsDag": "667",
+            "brsKhatian": "417",
+            "brsRecorded": "33",
+            "brsShareText": "১৬.৫",
+            "brsShareNum": 16.5,
+            "statusText": "পুরাপুরি জাগসে",
+            "statusGroup": "জাগছে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1082",
+            "mutArea": "16.5",
+            "mutAreaNum": 16.5,
+            "mutName": "রেজাউল করিম",
+            "rezaulPct": "1",
+            "aleyaPct": "",
+            "note": ""
+      },
+      {
+            "id": "rpt-19",
+            "srcRow": 29,
+            "deed": "২৬৯৮ আলতাফ হোসেন",
+            "saKhatian": "278",
+            "saDag": "981",
+            "saTotalArea": "36",
+            "saDeedShare": "",
+            "saDeedShareNum": 0.0,
+            "brsDag": "667",
+            "brsKhatian": "417",
+            "brsRecorded": "33",
+            "brsShareText": "১৬.৫",
+            "brsShareNum": 16.5,
+            "statusText": "পুরাপুরি জাগসে",
+            "statusGroup": "জাগছে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1082",
+            "mutArea": "16.5",
+            "mutAreaNum": 16.5,
+            "mutName": "রেজাউল করিম",
+            "rezaulPct": "1",
+            "aleyaPct": "",
+            "note": "এস এ দাগ ৯৮১ সুচিতে নাই। (আছে ৯৭৯) এস এ দাগ ৯৮১ সুচিতে নাই। (আছে ৯৭৯)"
+      },
+      {
+            "id": "rpt-20",
+            "srcRow": 30,
+            "deed": "২৬৯৮ আলতাফ হোসেন",
+            "saKhatian": "278",
+            "saDag": "992",
+            "saTotalArea": "39",
+            "saDeedShare": "",
+            "saDeedShareNum": 0.0,
+            "brsDag": "699",
+            "brsKhatian": "417",
+            "brsRecorded": "31",
+            "brsShareText": "১৫.৫",
+            "brsShareNum": 15.5,
+            "statusText": "পুরাপুরি জাগসে",
+            "statusGroup": "জাগছে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1082",
+            "mutArea": "15.5",
+            "mutAreaNum": 15.5,
+            "mutName": "রেজাউল করিম",
+            "rezaulPct": "1",
+            "aleyaPct": "",
+            "note": "এস এ দাগ ৯৯২ সুচিতে নাই। (আছে ৯৯৩) এস এ দাগ ৯৯২ সুচিতে নাই। (আছে ৯৯৩)"
+      },
+      {
+            "id": "rpt-21",
+            "srcRow": 31,
+            "deed": "২৬৯৮ আলতাফ হোসেন",
+            "saKhatian": "278",
+            "saDag": "1028",
+            "saTotalArea": "18",
+            "saDeedShare": "",
+            "saDeedShareNum": 0.0,
+            "brsDag": "662",
+            "brsKhatian": "417",
+            "brsRecorded": "16",
+            "brsShareText": "৮.০",
+            "brsShareNum": 8.0,
+            "statusText": "পুরাপুরি জাগসে",
+            "statusGroup": "জাগছে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1082",
+            "mutArea": "8",
+            "mutAreaNum": 8.0,
+            "mutName": "রেজাউল করিম",
+            "rezaulPct": "1",
+            "aleyaPct": "",
+            "note": ""
+      },
+      {
+            "id": "rpt-22",
+            "srcRow": 32,
+            "deed": "২৬৯৮ আলতাফ হোসেন",
+            "saKhatian": "278",
+            "saDag": "2171",
+            "saTotalArea": "56",
+            "saDeedShare": "",
+            "saDeedShareNum": 0.0,
+            "brsDag": "3301",
+            "brsKhatian": "417",
+            "brsRecorded": "9",
+            "brsShareText": "৮.০",
+            "brsShareNum": 8.0,
+            "statusText": "পুরাপুরি জাগসে",
+            "statusGroup": "জাগছে",
+            "categoryText": "নামজারি",
+            "categoryGroup": "নামজারি",
+            "mutKhatian": "1186",
+            "mutArea": "4.5",
+            "mutAreaNum": 4.5,
+            "mutName": "রেজাউল করিম",
+            "rezaulPct": "0.66",
+            "aleyaPct": "0.34",
+            "note": "মিস কেস"
+      }
+];
+
+      let rptState = {
+        rows: [],
+        mode: 'all'
+      };
+
+      function loadReportRows() {
+        try {
+          const raw = localStorage.getItem(REPORT_STORAGE_KEY);
+          if (raw) {
+            rptState.rows = JSON.parse(raw);
+          } else {
+            rptState.rows = JSON.parse(JSON.stringify(INITIAL_REPORT_ROWS));
+            saveReportRows();
+          }
+        } catch (e) {
+          rptState.rows = JSON.parse(JSON.stringify(INITIAL_REPORT_ROWS));
+        }
+      }
+
+      function saveReportRows() {
+        try {
+          localStorage.setItem(REPORT_STORAGE_KEY, JSON.stringify(rptState.rows));
+        } catch (e) {}
+      }
+
+      function rptStatusBadge(grp) {
+        if (grp === 'জাগছে') return 'bg-emerald-100 text-emerald-800 border border-emerald-200';
+        if (grp === 'নদীতে') return 'bg-sky-100 text-sky-800 border border-sky-200';
+        if (grp === 'বিক্রিত') return 'bg-amber-100 text-amber-800 border border-amber-200';
+        return 'bg-slate-100 text-slate-700 border border-slate-200';
+      }
+
+      function rptCatBadge(grp) {
+        if (grp === 'নামজারি') return 'bg-emerald-50 text-emerald-900 border border-emerald-200';
+        if (grp.includes('ক')) return 'bg-rose-50 text-rose-800 border border-rose-200';
+        if (grp.includes('খাস')) return 'bg-amber-50 text-amber-900 border border-amber-200';
+        return 'bg-slate-100 text-slate-700';
+      }
+
+      function getFilteredReportRows() {
+        const q = (document.getElementById('rpt-search')?.value || '').trim().toLowerCase();
+        const fd = document.getElementById('rpt-filter-deed')?.value || '';
+        const fs = document.getElementById('rpt-filter-status')?.value || '';
+        const fc = document.getElementById('rpt-filter-cat')?.value || '';
+        const mode = rptState.mode;
+
+        return rptState.rows.filter(r => {
+          if (mode === 'river' && r.statusGroup !== 'নদীতে') return false;
+          if (mode === 'emerged' && r.statusGroup !== 'জাগছে') return false;
+          if (mode === 'ka_khas' && !(r.categoryGroup.includes('ক') || r.categoryGroup.includes('খাস'))) return false;
+          if (fd && r.deed !== fd) return false;
+          if (fs && r.statusGroup !== fs) return false;
+          if (fc && r.categoryGroup !== fc) return false;
+          if (q) {
+            const hay = `${r.deed} ${r.saKhatian} ${r.saDag} ${r.brsKhatian} ${r.brsDag} ${r.statusText} ${r.statusGroup} ${r.categoryText} ${r.mutKhatian} ${r.mutName} ${r.note}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function rptRowHtml(r) {
+        return `
+          <tr class="hover:bg-emerald-50/40 transition text-xs">
+            <td class="px-3 py-2.5 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(r.deed || '-')}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap">
+              <div><strong>খ:</strong> ${escapeHtml(r.saKhatian || '-')} · <strong>দাগ:</strong> ${escapeHtml(r.saDag || '-')}</div>
+              <div class="text-[11px] text-slate-500">মোট: ${escapeHtml(r.saTotalArea || '-')} | অংশ: ${escapeHtml(r.saDeedShare || '-')}</div>
+            </td>
+            <td class="px-3 py-2.5 whitespace-nowrap">
+              <div><strong>খ:</strong> ${escapeHtml(r.brsKhatian || '-')} · <strong>দাগ:</strong> ${escapeHtml(r.brsDag || '-')}</div>
+              <div class="text-[11px] text-slate-500">রেকর্ড: ${escapeHtml(r.brsRecorded || '-')} | প্রাপ্য: ${escapeHtml(r.brsShareText || '-')}</div>
+            </td>
+            <td class="px-3 py-2.5">
+              <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${rptStatusBadge(r.statusGroup)}">${escapeHtml(r.statusGroup)}</span>
+              ${r.statusText && r.statusText !== r.statusGroup && r.statusText !== '-' ? `<div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(r.statusText)}</div>` : ''}
+            </td>
+            <td class="px-3 py-2.5">
+              <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${rptCatBadge(r.categoryGroup)}">${escapeHtml(r.categoryGroup)}</span>
+              ${r.mutKhatian ? `<div class="text-[10px] text-slate-600 mt-0.5">নামজারি খ: <strong>${escapeHtml(r.mutKhatian)}</strong> (${escapeHtml(r.mutArea || '-')})</div>` : ''}
+            </td>
+            <td class="px-3 py-2.5">
+              <div class="font-medium text-slate-800">${escapeHtml(r.mutName || '-')}</div>
+              ${(r.rezaulPct || r.aleyaPct) ? `<div class="text-[10px] text-slate-500">রে: ${escapeHtml(r.rezaulPct || '0')} · আ: ${escapeHtml(r.aleyaPct || '0')}</div>` : ''}
+            </td>
+            <td class="px-3 py-2.5 text-[11px] text-slate-600 max-w-[200px]">${escapeHtml(r.note || '-')}</td>
+            <td class="px-3 py-2.5 text-right whitespace-nowrap">
+              <button type="button" data-rpt-edit="${escapeHtml(r.id)}" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold">সম্পাদনা</button>
+              <button type="button" data-rpt-del="${escapeHtml(r.id)}" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-[11px] font-semibold">মুছুন</button>
+            </td>
+          </tr>`;
+      }
+
+      function rptTableWrap(rows) {
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left">
+                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700">
+                  <tr>
+                    <th class="px-3 py-2.5">দলিল / গ্রহীতা</th>
+                    <th class="px-3 py-2.5">SA খতিয়ান ও দাগ</th>
+                    <th class="px-3 py-2.5">BRS খতিয়ান ও দাগ</th>
+                    <th class="px-3 py-2.5">অবস্থা (নদী/জাগছে)</th>
+                    <th class="px-3 py-2.5">ধরন / নামজারি</th>
+                    <th class="px-3 py-2.5">নাম ও অংশ</th>
+                    <th class="px-3 py-2.5">মন্তব্য</th>
+                    <th class="px-3 py-2.5 text-right">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">${rows.map(rptRowHtml).join('')}</tbody>
+              </table>
+            </div>
+          </div>`;
+      }
+
+      
+      function parsePctNum(val) {
+        if (val === null || val === undefined || val === '') return 0;
+        const n = parseFloat(String(val).replace(/[^0-9.]/g, ''));
+        return isNaN(n) ? 0 : n;
+      }
+
+      function getUniqueMutationEntries(rows) {
+        const seen = new Set();
+        const unique = [];
+        rows.forEach(r => {
+          const area = parsePctNum(r.mutArea);
+          if (!r.mutKhatian || area <= 0) return;
+          // Deduplicate merged Excel rows sharing identical deed + mutation khatian + brs dag + area
+          const key = `${r.deed}|${r.mutKhatian}|${r.brsDag}|${area}|${r.statusGroup}`;
+          if (seen.has(key)) return;
+          seen.add(key);
+          const rezP = parsePctNum(r.rezaulPct);
+          const aleP = parsePctNum(r.aleyaPct);
+          unique.push({
+            deed: r.deed || '-',
+            mutKhatian: String(r.mutKhatian),
+            brsKhatian: r.brsKhatian || '-',
+            brsDag: r.brsDag || '-',
+            saDag: r.saDag || '-',
+            status: r.statusGroup || '-',
+            area,
+            rezP,
+            aleP,
+            rezArea: area * rezP,
+            aleArea: area * aleP
+          });
+        });
+        return unique;
+      }
+
+      function renderRptOwnerSummary() {
+        const wrap = document.getElementById('rpt-owner-summary');
+        if (!wrap) return;
+        const entries = getUniqueMutationEntries(rptState.rows);
+        const calc = (arr) => ({
+          total: arr.reduce((a, x) => a + x.area, 0),
+          rez: arr.reduce((a, x) => a + x.rezArea, 0),
+          ale: arr.reduce((a, x) => a + x.aleArea, 0)
+        });
+        const allSum = calc(entries);
+        const emSum = calc(entries.filter(e => e.status === 'জাগছে'));
+        const rvSum = calc(entries.filter(e => e.status === 'নদীতে'));
+
+        const khList = Array.from(new Set(entries.map(e => e.mutKhatian))).sort((a, b) => Number(a) - Number(b));
+        const khRows = khList.map(kh => {
+          const sub = entries.filter(e => e.mutKhatian === kh);
+          const t = calc(sub);
+          const em = sub.filter(e => e.status === 'জাগছে').reduce((a, x) => a + x.area, 0);
+          const rv = sub.filter(e => e.status === 'নদীতে').reduce((a, x) => a + x.area, 0);
+          const dags = Array.from(new Set(sub.map(e => e.brsDag))).join(', ');
+          return `
+            <tr class="hover:bg-emerald-50/40 text-xs">
+              <td class="px-2.5 py-1.5 font-bold text-slate-900">খতিয়ান ${escapeHtml(kh)}</td>
+              <td class="px-2.5 py-1.5 text-slate-600">${escapeHtml(dags)}</td>
+              <td class="px-2.5 py-1.5 text-right bn-num font-semibold text-emerald-800">${em.toFixed(3)}</td>
+              <td class="px-2.5 py-1.5 text-right bn-num font-semibold text-sky-800">${rv.toFixed(3)}</td>
+              <td class="px-2.5 py-1.5 text-right bn-num font-bold text-slate-900">${t.total.toFixed(3)}</td>
+              <td class="px-2.5 py-1.5 text-right bn-num text-emerald-900 font-semibold">${t.rez.toFixed(3)}</td>
+              <td class="px-2.5 py-1.5 text-right bn-num text-amber-900 font-semibold">${t.ale.toFixed(3)}</td>
+            </tr>`;
+        }).join('');
+
+        wrap.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p class="text-xs font-bold text-slate-800">মোট নামজারি জমি (মার্জ-মুক্ত)</p>
+              <p class="text-lg font-extrabold text-slate-900 bn-num mt-0.5">${allSum.total.toFixed(3)} <span class="text-xs font-normal text-slate-500">শতাংশ</span></p>
+              <p class="text-[11px] text-slate-600 mt-1">রেজাউল করিম: <strong class="bn-num">${allSum.rez.toFixed(3)}</strong> · আলেয়া খানম: <strong class="bn-num">${allSum.ale.toFixed(3)}</strong></p>
+            </div>
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <p class="text-xs font-bold text-emerald-900">নামজারি — জাগছে</p>
+              <p class="text-lg font-extrabold text-emerald-800 bn-num mt-0.5">${emSum.total.toFixed(3)} <span class="text-xs font-normal text-emerald-700">শতাংশ</span></p>
+              <p class="text-[11px] text-emerald-900 mt-1">রেজাউল করিম: <strong class="bn-num">${emSum.rez.toFixed(3)}</strong> · আলেয়া খানম: <strong class="bn-num">${emSum.ale.toFixed(3)}</strong></p>
+            </div>
+            <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-3">
+              <p class="text-xs font-bold text-sky-900">নামজারি — নদীতে</p>
+              <p class="text-lg font-extrabold text-sky-800 bn-num mt-0.5">${rvSum.total.toFixed(3)} <span class="text-xs font-normal text-sky-700">শতাংশ</span></p>
+              <p class="text-[11px] text-sky-900 mt-1">রেজাউল করিম: <strong class="bn-num">${rvSum.rez.toFixed(3)}</strong> · আলেয়া খানম: <strong class="bn-num">${rvSum.ale.toFixed(3)}</strong></p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <p class="text-xs font-bold text-slate-800">নামজারি খতিয়ান ও দাগভিত্তিক আলাদা হিসাব (BRS দাগ অনুযায়ী)</p>
+            <button id="btn-rpt-dag-pdf" type="button" class="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold">দাগভিত্তিক PDF / প্রিন্ট</button>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-slate-100 text-[11px] text-slate-700">
+                <tr>
+                  <th class="px-2.5 py-1.5">নামজারি খতিয়ান</th>
+                  <th class="px-2.5 py-1.5">BRS দাগসমূহ</th>
+                  <th class="px-2.5 py-1.5 text-right">জাগছে (শতাংশ)</th>
+                  <th class="px-2.5 py-1.5 text-right">নদীতে (শতাংশ)</th>
+                  <th class="px-2.5 py-1.5 text-right">মোট (শতাংশ)</th>
+                  <th class="px-2.5 py-1.5 text-right">রেজাউল করিম</th>
+                  <th class="px-2.5 py-1.5 text-right">আলেয়া খানম</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">${khRows}</tbody>
+            </table>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-emerald-200 bg-white">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-emerald-50 text-[11px] text-emerald-900">
+                <tr>
+                  <th class="px-2.5 py-1.5">BRS দাগ</th>
+                  <th class="px-2.5 py-1.5">নামজারি খতিয়ান</th>
+                  <th class="px-2.5 py-1.5">SA দাগ</th>
+                  <th class="px-2.5 py-1.5 text-right">জাগছে (শতাংশ)</th>
+                  <th class="px-2.5 py-1.5 text-right">নদীতে (শতাংশ)</th>
+                  <th class="px-2.5 py-1.5 text-right">মোট (শতাংশ)</th>
+                  <th class="px-2.5 py-1.5 text-right">রেজাউল করিম</th>
+                  <th class="px-2.5 py-1.5 text-right">আলেয়া খানম</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">${
+                (() => {
+                  const dagMap = {};
+                  entries.forEach(e => {
+                    const k = e.brsDag || '-';
+                    if (!dagMap[k]) dagMap[k] = [];
+                    dagMap[k].push(e);
+                  });
+                  return Object.keys(dagMap).sort((a, b) => Number(a) - Number(b)).map(d => {
+                    const sub = dagMap[d];
+                    const t = calc(sub);
+                    const em = sub.filter(x => x.status === 'জাগছে').reduce((a, x) => a + x.area, 0);
+                    const rv = sub.filter(x => x.status === 'নদীতে').reduce((a, x) => a + x.area, 0);
+                    const mks = Array.from(new Set(sub.map(x => x.mutKhatian))).join(', ');
+                    const sas = Array.from(new Set(sub.map(x => x.saDag))).join(', ');
+                    return `<tr class="hover:bg-emerald-50/40 text-xs">
+                      <td class="px-2.5 py-1.5 font-bold text-slate-900">দাগ ${escapeHtml(d)}</td>
+                      <td class="px-2.5 py-1.5 text-slate-600">${escapeHtml(mks)}</td>
+                      <td class="px-2.5 py-1.5 text-slate-600">${escapeHtml(sas)}</td>
+                      <td class="px-2.5 py-1.5 text-right bn-num font-semibold text-emerald-800">${em.toFixed(3)}</td>
+                      <td class="px-2.5 py-1.5 text-right bn-num font-semibold text-sky-800">${rv.toFixed(3)}</td>
+                      <td class="px-2.5 py-1.5 text-right bn-num font-bold text-slate-900">${t.total.toFixed(3)}</td>
+                      <td class="px-2.5 py-1.5 text-right bn-num text-emerald-900 font-semibold">${t.rez.toFixed(3)}</td>
+                      <td class="px-2.5 py-1.5 text-right bn-num text-amber-900 font-semibold">${t.ale.toFixed(3)}</td>
+                    </tr>`;
+                  }).join('');
+                })()
+              }</tbody>
+            </table>
+          </div>`;
+        const dagPdfBtn = document.getElementById('btn-rpt-dag-pdf');
+        if (dagPdfBtn) dagPdfBtn.addEventListener('click', openDagSummaryPdf);
+      }
+
+      
+      function openDagSummaryPdf() {
+        const entries = getUniqueMutationEntries(rptState.rows);
+        const calc = (arr) => ({
+          total: arr.reduce((a, x) => a + x.area, 0),
+          rez: arr.reduce((a, x) => a + x.rezArea, 0),
+          ale: arr.reduce((a, x) => a + x.aleArea, 0)
+        });
+        const allSum = calc(entries);
+        const emSum = calc(entries.filter(e => e.status === 'জাগছে'));
+        const rvSum = calc(entries.filter(e => e.status === 'নদীতে'));
+        const dagMap = {};
+        entries.forEach(e => {
+          const k = e.brsDag || '-';
+          if (!dagMap[k]) dagMap[k] = [];
+          dagMap[k].push(e);
+        });
+        const dagRows = Object.keys(dagMap).sort((a, b) => Number(a) - Number(b)).map((d, idx) => {
+          const sub = dagMap[d];
+          const t = calc(sub);
+          const em = sub.filter(x => x.status === 'জাগছে').reduce((a, x) => a + x.area, 0);
+          const rv = sub.filter(x => x.status === 'নদীতে').reduce((a, x) => a + x.area, 0);
+          const mks = Array.from(new Set(sub.map(x => x.mutKhatian))).join(', ');
+          const sas = Array.from(new Set(sub.map(x => x.saDag))).join(', ');
+          return `<tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td><strong>BRS দাগ ${escapeHtml(d)}</strong></td>
+            <td>${escapeHtml(mks)}</td>
+            <td>${escapeHtml(sas)}</td>
+            <td style="text-align:right;">${em.toFixed(3)}</td>
+            <td style="text-align:right;">${rv.toFixed(3)}</td>
+            <td style="text-align:right;"><strong>${t.total.toFixed(3)}</strong></td>
+            <td style="text-align:right;">${t.rez.toFixed(3)}</td>
+            <td style="text-align:right;">${t.ale.toFixed(3)}</td>
+          </tr>`;
+        }).join('');
+        const todayStr = new Date().toLocaleDateString('bn-BD');
+        const html = `
+          <div style="font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif; color:#0f172a;">
+            <div style="text-align:center; border-bottom:2px solid #065f46; padding-bottom:8px; margin-bottom:10px;">
+              <h1 style="font-size:15pt; font-weight:700; margin:0; color:#064e3b;">দাগভিত্তিক নামজারি, জাগছে ও নদীতে জমির রিপোর্ট</h1>
+              <p style="font-size:8.5pt; margin:3px 0 0 0; color:#475569;">তারিখ: ${todayStr} | মোট নামজারি জমি (মার্জ-মুক্ত): ${allSum.total.toFixed(3)} শতাংশ</p>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; font-size:9pt;">
+              <span style="padding:4px 10px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc;"><strong>মোট নামজারি:</strong> ${allSum.total.toFixed(3)} (রেজাউল: ${allSum.rez.toFixed(3)}, আলেয়া: ${allSum.ale.toFixed(3)})</span>
+              <span style="padding:4px 10px; border:1px solid #a7f3d0; border-radius:4px; background:#ecfdf5; color:#065f46;"><strong>জাগছে:</strong> ${emSum.total.toFixed(3)} (রেজাউল: ${emSum.rez.toFixed(3)}, আলেয়া: ${emSum.ale.toFixed(3)})</span>
+              <span style="padding:4px 10px; border:1px solid #bae6fd; border-radius:4px; background:#f0f9ff; color:#0369a1;"><strong>নদীতে:</strong> ${rvSum.total.toFixed(3)} (রেজাউল: ${rvSum.rez.toFixed(3)}, আলেয়া: ${rvSum.ale.toFixed(3)})</span>
+            </div>
+            <table style="width:100%; border-collapse:collapse;">
+              <thead>
+                <tr>
+                  <th style="text-align:center;">ক্র.</th>
+                  <th>BRS দাগ</th>
+                  <th>নামজারি খতিয়ান</th>
+                  <th>SA দাগ</th>
+                  <th style="text-align:right;">জাগছে (শতাংশ)</th>
+                  <th style="text-align:right;">নদীতে (শতাংশ)</th>
+                  <th style="text-align:right;">মোট (শতাংশ)</th>
+                  <th style="text-align:right;">রেজাউল করিম</th>
+                  <th style="text-align:right;">আলেয়া খানম</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${dagRows}
+                <tr style="background:#f1f5f9; font-weight:700;">
+                  <td colspan="4" style="text-align:right;">সর্বমোট</td>
+                  <td style="text-align:right;">${emSum.total.toFixed(3)}</td>
+                  <td style="text-align:right;">${rvSum.total.toFixed(3)}</td>
+                  <td style="text-align:right;">${allSum.total.toFixed(3)}</td>
+                  <td style="text-align:right;">${allSum.rez.toFixed(3)}</td>
+                  <td style="text-align:right;">${allSum.ale.toFixed(3)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>`;
+        const m = document.getElementById('modal-rpt-pdf');
+        const sheet = document.getElementById('rpt-pdf-preview-sheet');
+        sheet.style.maxWidth = '1120px';
+        sheet.innerHTML = html;
+        sheet.querySelectorAll('table th, table td').forEach(cell => {
+          cell.style.border = '1px solid #94a3b8';
+          cell.style.padding = '5px 7px';
+          cell.style.fontSize = '9pt';
+        });
+        sheet.querySelectorAll('table th').forEach(cell => {
+          cell.style.background = '#ecfdf5';
+          cell.style.fontWeight = '700';
+        });
+        document.body.classList.remove('print-mode-single');
+        document.getElementById('print-all-view').innerHTML = html;
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+
+      function renderReportModule() {
+        const deedSel = document.getElementById('rpt-filter-deed');
+        if (!deedSel) return;
+        const curDeed = deedSel.value;
+        const deeds = Array.from(new Set(rptState.rows.map(r => r.deed).filter(Boolean)));
+        deedSel.innerHTML = `<option value="">সকল দলিল</option>` + deeds.map(d => `<option value="${escapeHtml(d)}" ${curDeed === d ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('');
+
+        // KPI counts across all report rows
+        const all = rptState.rows;
+        const cEmerged = all.filter(r => r.statusGroup === 'জাগছে').length;
+        const cRiver = all.filter(r => r.statusGroup === 'নদীতে').length;
+        const cSold = all.filter(r => r.statusGroup === 'বিক্রিত').length;
+        const cMut = all.filter(r => r.categoryGroup === 'নামজারি').length;
+        const cKaKhas = all.filter(r => r.categoryGroup.includes('ক') || r.categoryGroup.includes('খাস')).length;
+
+        document.getElementById('rpt-kpi-grid').innerHTML = `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><p class="text-[11px] text-slate-500">মোট সারি/দাগ</p><p class="text-lg font-bold text-slate-900 bn-num">${fmtInt(all.length)}</p></div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5"><p class="text-[11px] text-emerald-700">জাগছে</p><p class="text-lg font-bold text-emerald-900 bn-num">${fmtInt(cEmerged)}</p></div>
+          <div class="bg-sky-50 border border-sky-200 rounded-xl p-2.5"><p class="text-[11px] text-sky-700">নদীতে</p><p class="text-lg font-bold text-sky-900 bn-num">${fmtInt(cRiver)}</p></div>
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5"><p class="text-[11px] text-amber-700">বিক্রিত</p><p class="text-lg font-bold text-amber-900 bn-num">${fmtInt(cSold)}</p></div>
+          <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-2.5"><p class="text-[11px] text-emerald-700">নামজারি</p><p class="text-lg font-bold text-emerald-900 bn-num">${fmtInt(cMut)}</p></div>
+          <div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5"><p class="text-[11px] text-rose-700">"ক" তালিকা / খাস</p><p class="text-lg font-bold text-rose-900 bn-num">${fmtInt(cKaKhas)}</p></div>
+        `;
+        renderRptOwnerSummary();
+
+        // Active pill styling
+        document.querySelectorAll('.rpt-mode-btn').forEach(btn => {
+          const active = btn.dataset.rptMode === rptState.mode;
+          btn.className = `rpt-mode-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition ${active ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`;
+        });
+
+        const list = getFilteredReportRows();
+        document.getElementById('rpt-count-bar').textContent = `প্রদর্শিত হচ্ছে: ${fmtInt(list.length)}টি দাগ / এন্ট্রি`;
+
+        const container = document.getElementById('rpt-content');
+        if (!list.length) {
+          container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">কোনো তথ্য পাওয়া যায়নি।</div>`;
+          return;
+        }
+
+        if (rptState.mode === 'brs' || rptState.mode === 'sa' || rptState.mode === 'name') {
+          const groups = new Map();
+          list.forEach(r => {
+            let key = 'অনির্ধারিত';
+            if (rptState.mode === 'brs') key = `BRS খতিয়ান: ${r.brsKhatian || '-'} · দাগ: ${r.brsDag || '-'}`;
+            else if (rptState.mode === 'sa') key = `SA খতিয়ান: ${r.saKhatian || '-'} · দাগ: ${r.saDag || '-'}`;
+            else if (rptState.mode === 'name') key = r.mutName || r.deed || 'নাম উল্লেখ নেই';
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(r);
+          });
+          container.innerHTML = Array.from(groups.entries()).map(([title, items]) => `
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200">
+                <span class="text-xs sm:text-sm font-bold text-emerald-950">${escapeHtml(title)}</span>
+                <span class="text-[11px] font-bold text-emerald-800 bg-white border border-emerald-200 px-2 py-0.5 rounded-full">${fmtInt(items.length)}টি</span>
+              </div>
+              ${rptTableWrap(items)}
+            </div>
+          `).join('');
+        } else {
+          container.innerHTML = rptTableWrap(list);
+        }
+      }
+
+      function openRptForm(row = null) {
+        document.getElementById('rpt-modal-title').textContent = row ? 'রিপোর্টের তথ্য সম্পাদনা' : 'নতুন রিপোর্ট সারি যোগ করুন';
+        document.getElementById('rf-id').value = row ? row.id : '';
+        document.getElementById('rf-deed').value = row ? row.deed : '';
+        document.getElementById('rf-sa-k').value = row ? row.saKhatian : '';
+        document.getElementById('rf-sa-d').value = row ? row.saDag : '';
+        document.getElementById('rf-sa-tot').value = row ? row.saTotalArea : '';
+        document.getElementById('rf-sa-sh').value = row ? row.saDeedShare : '';
+        document.getElementById('rf-brs-k').value = row ? row.brsKhatian : '';
+        document.getElementById('rf-brs-d').value = row ? row.brsDag : '';
+        document.getElementById('rf-brs-rec').value = row ? row.brsRecorded : '';
+        document.getElementById('rf-brs-sh').value = row ? row.brsShareText : '';
+        document.getElementById('rf-st-grp').value = row ? row.statusGroup : 'জাগছে';
+        document.getElementById('rf-st-txt').value = row ? (row.statusText === '-' ? '' : row.statusText) : '';
+        document.getElementById('rf-cat-grp').value = row ? row.categoryGroup : 'নামজারি';
+        document.getElementById('rf-cat-txt').value = row ? (row.categoryText === '-' ? '' : row.categoryText) : '';
+        document.getElementById('rf-mut-k').value = row ? row.mutKhatian : '';
+        document.getElementById('rf-mut-area').value = row ? row.mutArea : '';
+        document.getElementById('rf-mut-name').value = row ? row.mutName : '';
+        document.getElementById('rf-rez').value = row ? row.rezaulPct : '';
+        document.getElementById('rf-ale').value = row ? row.aleyaPct : '';
+        document.getElementById('rf-note').value = row ? row.note : '';
+        const m = document.getElementById('modal-rpt-form');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+
+      function closeRptForm() {
+        const m = document.getElementById('modal-rpt-form');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+
+      function getRptModeLabel(mode) {
+        const map = {
+          all: 'সব তালিকা',
+          brs: 'BRS দাগ ও খতিয়ান অনুযায়ী',
+          sa: 'SA দাগ ও খতিয়ান অনুযায়ী',
+          name: 'নাম অনুযায়ী',
+          river: 'নদীতে',
+          emerged: 'জাগছে',
+          ka_khas: '"ক" তালিকা / খাস'
+        };
+        return map[mode] || 'সব তালিকা';
+      }
+
+      function buildReportPrintHtml(list) {
+        const todayStr = new Date().toLocaleDateString('bn-BD');
+        const modeLabel = getRptModeLabel(rptState.mode);
+        const fd = document.getElementById('rpt-filter-deed')?.value || '';
+        const fs = document.getElementById('rpt-filter-status')?.value || '';
+        const fc = document.getElementById('rpt-filter-cat')?.value || '';
+        const q = (document.getElementById('rpt-search')?.value || '').trim();
+        const filters = [];
+        if (fd) filters.push(`দলিল: ${fd}`);
+        if (fs) filters.push(`অবস্থা: ${fs}`);
+        if (fc) filters.push(`ধরন: ${fc}`);
+        if (q) filters.push(`সার্চ: "${q}"`);
+
+        const cEmerged = list.filter(r => r.statusGroup === 'জাগছে').length;
+        const cRiver = list.filter(r => r.statusGroup === 'নদীতে').length;
+        const cSold = list.filter(r => r.statusGroup === 'বিক্রিত').length;
+        const cMut = list.filter(r => r.categoryGroup === 'নামজারি').length;
+        const cKaKhas = list.filter(r => r.categoryGroup.includes('ক') || r.categoryGroup.includes('খাস')).length;
+
+        const renderTableRows = (rows) => rows.map((r, i) => `
+          <tr>
+            <td style="text-align:center;">${i + 1}</td>
+            <td><strong>${escapeHtml(r.deed || '-')}</strong></td>
+            <td>খ: ${escapeHtml(r.saKhatian || '-')} / দাগ: ${escapeHtml(r.saDag || '-')}</td>
+            <td>${escapeHtml(r.saTotalArea || '-')} / ${escapeHtml(r.saDeedShare || '-')}</td>
+            <td>খ: ${escapeHtml(r.brsKhatian || '-')} / দাগ: ${escapeHtml(r.brsDag || '-')}</td>
+            <td>${escapeHtml(r.brsRecorded || '-')} / ${escapeHtml(r.brsShareText || '-')}</td>
+            <td style="text-align:center;">${escapeHtml(r.statusGroup || '-')}${r.statusText && r.statusText !== r.statusGroup && r.statusText !== '-' ? `<br><span style="font-size:7.5pt;color:#475569;">${escapeHtml(r.statusText)}</span>` : ''}</td>
+            <td>${escapeHtml(r.categoryGroup || '-')}${r.mutKhatian ? `<br><span style="font-size:7.5pt;">খ: ${escapeHtml(r.mutKhatian)} (${escapeHtml(r.mutArea || '-')})</span>` : ''}</td>
+            <td>${escapeHtml(r.mutName || '-')}${(r.rezaulPct || r.aleyaPct) ? `<br><span style="font-size:7.5pt;color:#475569;">রে: ${escapeHtml(r.rezaulPct || '0')} · আ: ${escapeHtml(r.aleyaPct || '0')}</span>` : ''}</td>
+            <td>${escapeHtml(r.note || '-')}</td>
+          </tr>`).join('');
+
+        const theadHtml = `
+          <thead>
+            <tr>
+              <th style="width:28px;text-align:center;">ক্র.</th>
+              <th>দলিল</th>
+              <th>SA খ/দাগ</th>
+              <th>SA জমি / অংশ</th>
+              <th>BRS খ/দাগ</th>
+              <th>BRS রেকর্ড / প্রাপ্য</th>
+              <th style="text-align:center;">অবস্থা</th>
+              <th>ধরন / নামজারি</th>
+              <th>নাম ও অংশ</th>
+              <th>মন্তব্য</th>
+            </tr>
+          </thead>`;
+
+        let bodyContent = '';
+        if (!list.length) {
+          bodyContent = `<p style="text-align:center; padding:20px; color:#64748b;">ফিল্টার অনুযায়ী কোনো তথ্য পাওয়া যায়নি।</p>`;
+        } else if (['brs', 'sa', 'name'].includes(rptState.mode)) {
+          const groups = {};
+          list.forEach(r => {
+            const key = rptState.mode === 'brs'
+              ? `BRS খতিয়ান: ${r.brsKhatian || '-'} · দাগ: ${r.brsDag || '-'}`
+              : rptState.mode === 'sa'
+                ? `SA খতিয়ান: ${r.saKhatian || '-'} · দাগ: ${r.saDag || '-'}`
+                : `নাম: ${r.mutName || 'নাম উল্লেখ নেই'}`;
+            if (!groups[key]) groups[key] = [];
+            groups[key].push(r);
+          });
+          bodyContent = Object.keys(groups).map(gKey => `
+            <div style="margin-bottom:10px; page-break-inside:avoid;">
+              <div style="background:#ecfdf5; border:1px solid #065f46; border-bottom:none; padding:4px 8px; font-weight:bold; font-size:9pt; color:#064e3b;">
+                ${escapeHtml(gKey)} (${groups[gKey].length}টি সারি)
+              </div>
+              <table style="width:100%; border-collapse:collapse;">
+                ${theadHtml}
+                <tbody>${renderTableRows(groups[gKey])}</tbody>
+              </table>
+            </div>`).join('');
+        } else {
+          bodyContent = `
+            <table style="width:100%; border-collapse:collapse;">
+              ${theadHtml}
+              <tbody>${renderTableRows(list)}</tbody>
+            </table>`;
+        }
+
+        return `
+          <div style="font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif; color:#0f172a;">
+            <div style="text-align:center; border-bottom:2px solid #065f46; padding-bottom:8px; margin-bottom:10px;">
+              <h1 style="font-size:15pt; font-weight:700; margin:0; color:#064e3b;">জমি ও দাগ-খতিয়ান রিপোর্ট — ${escapeHtml(modeLabel)}</h1>
+              <p style="font-size:8.5pt; margin:3px 0 0 0; color:#475569;">
+                তারিখ: ${todayStr} | মোট সারি: ${list.length}টি${filters.length ? ' | ফিল্টার: ' + escapeHtml(filters.join(' · ')) : ''}
+              </p>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; font-size:8.5pt;">
+              <span style="padding:3px 8px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc;"><strong>মোট:</strong> ${list.length}</span>
+              <span style="padding:3px 8px; border:1px solid #a7f3d0; border-radius:4px; background:#ecfdf5; color:#065f46;"><strong>জাগছে:</strong> ${cEmerged}</span>
+              <span style="padding:3px 8px; border:1px solid #bae6fd; border-radius:4px; background:#f0f9ff; color:#0369a1;"><strong>নদীতে:</strong> ${cRiver}</span>
+              <span style="padding:3px 8px; border:1px solid #fde68a; border-radius:4px; background:#fffbeb; color:#92400e;"><strong>বিক্রিত:</strong> ${cSold}</span>
+              <span style="padding:3px 8px; border:1px solid #bbf7d0; border-radius:4px; background:#f0fdf4; color:#166534;"><strong>নামজারি:</strong> ${cMut}</span>
+              <span style="padding:3px 8px; border:1px solid #fecdd3; border-radius:4px; background:#fff1f2; color:#9f1239;"><strong>"ক" তালিকা/খাস:</strong> ${cKaKhas}</span>
+            </div>
+            ${bodyContent}
+            <div style="display:flex; justify-content:space-between; margin-top:22px; font-size:8.5pt; color:#475569; padding-top:8px; border-top:1px dashed #cbd5e1;">
+              <span>উৎস: ভূমি ও জমি-জমার হিসাব অ্যাপ</span>
+              <span>স্বাক্ষর ও তারিখ: ________________________</span>
+            </div>
+          </div>`;
+      }
+
+      function printReportModule(orientation) {
+        const list = getFilteredReportRows();
+        document.body.classList.remove('print-mode-single');
+        if (orientation === 'landscape') {
+          document.body.classList.add('print-landscape');
+        } else {
+          document.body.classList.remove('print-landscape');
+        }
+        document.getElementById('print-all-view').innerHTML = buildReportPrintHtml(list);
+        window.print();
+        setTimeout(() => document.body.classList.remove('print-landscape'), 800);
+      }
+
+      function openRptPdfPreview() {
+        const m = document.getElementById('modal-rpt-pdf');
+        const sheet = document.getElementById('rpt-pdf-preview-sheet');
+        const orient = document.getElementById('rpt-pdf-orient').value;
+        sheet.style.maxWidth = orient === 'landscape' ? '1120px' : '794px';
+        sheet.innerHTML = buildReportPrintHtml(getFilteredReportRows());
+        sheet.querySelectorAll('table th, table td').forEach(cell => {
+          cell.style.border = '1px solid #94a3b8';
+          cell.style.padding = '4px 6px';
+          cell.style.fontSize = '8.5pt';
+          cell.style.verticalAlign = 'top';
+        });
+        sheet.querySelectorAll('table th').forEach(cell => {
+          cell.style.background = '#f1f5f9';
+          cell.style.fontWeight = '700';
+        });
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+
+      function closeRptPdfPreview() {
+        const m = document.getElementById('modal-rpt-pdf');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+
+      function openRptPdfNewTab() {
+        const orient = document.getElementById('rpt-pdf-orient').value;
+        const bodyHtml = buildReportPrintHtml(getFilteredReportRows());
+        const docHtml = `<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><title>জমি রিপোর্ট PDF</title>
+          <style>
+            @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap');
+            @page { size: A4 ${orient}; margin: 9mm; }
+            body { font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif; margin: 12px; color: #0f172a; }
+            table { border-collapse: collapse; width: 100%; }
+            th, td { border: 1px solid #64748b; padding: 4px 6px; font-size: 8.5pt; text-align: left; vertical-align: top; }
+            th { background: #f1f5f9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .no-print { margin-bottom: 12px; text-align: right; }
+            @media print { .no-print { display: none; } body { margin: 0; } }
+          </style></head><body>
+          <div class="no-print"><button onclick="window.print()" style="padding:8px 16px;background:#be123c;color:#fff;border:none;border-radius:8px;font-weight:bold;cursor:pointer;">প্রিন্ট / PDF সেভ করুন</button></div>
+          ${bodyHtml}
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body></html>`;
+        const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+
+      function exportReportExcel() {
+        const list = getFilteredReportRows();
+        const dateTag = new Date().toISOString().slice(0, 10);
+        const modeLabel = getRptModeLabel(rptState.mode);
+        const mapRows = (rows) => rows.map((r, idx) => ({
+          'ক্র.': idx + 1,
+          'দলিল': r.deed || '',
+          'SA খতিয়ান': r.saKhatian || '',
+          'SA দাগ': r.saDag || '',
+          'SA মোট জমি': r.saTotalArea || '',
+          'SA দলিলের অংশ': r.saDeedShare || '',
+          'BRS খতিয়ান': r.brsKhatian || '',
+          'BRS দাগ': r.brsDag || '',
+          'BRS রেকর্ডকৃত': r.brsRecorded || '',
+          'BRS প্রাপ্য/অংশ': r.brsShareText || '',
+          'অবস্থা (গ্রুপ)': r.statusGroup || '',
+          'অবস্থার বিবরণ': r.statusText || '',
+          'ধরন / খতিয়ান শ্রেণি': r.categoryGroup || '',
+          'নামজারি খতিয়ান': r.mutKhatian || '',
+          'নামজারি জমি': r.mutArea || '',
+          'নাম (মালিক)': r.mutName || '',
+          'রেজাউল অংশ': r.rezaulPct || '',
+          'আলেয়া অংশ': r.aleyaPct || '',
+          'মন্তব্য': r.note || ''
+        }));
+
+        if (typeof XLSX === 'undefined') {
+          const headers = Object.keys(mapRows(list)[0] || { 'দলিল': '' });
+          const csvLines = [headers.join(','), ...mapRows(list).map(o => headers.map(h => csvEscape(o[h])).join(','))];
+          downloadFile(`jomi-report-${dateTag}.csv`, '\uFEFF' + csvLines.join('\n'), 'text/csv;charset=utf-8');
+          showToast('অফলাইনে Excel লাইব্রেরি লোড হয়নি — CSV ডাউনলোড হয়েছে।');
+          return;
+        }
+
+        const wb = XLSX.utils.book_new();
+        const wsFiltered = XLSX.utils.json_to_sheet(mapRows(list));
+        wsFiltered['!cols'] = [
+          { wch: 5 }, { wch: 24 }, { wch: 11 }, { wch: 12 }, { wch: 12 }, { wch: 13 },
+          { wch: 11 }, { wch: 12 }, { wch: 13 }, { wch: 14 }, { wch: 12 }, { wch: 22 },
+          { wch: 16 }, { wch: 14 }, { wch: 12 }, { wch: 22 }, { wch: 11 }, { wch: 11 }, { wch: 26 }
+        ];
+        XLSX.utils.book_append_sheet(wb, wsFiltered, 'রিপোর্ট');
+
+        // Summary Sheet
+        const deeds = Array.from(new Set(rptState.rows.map(r => r.deed || 'অনির্ধারিত')));
+        const sumRows = [
+          { 'বিবরণ': 'রিপোর্ট ধরন', 'মান': modeLabel },
+          { 'বিবরণ': 'তৈরির তারিখ', 'মান': new Date().toLocaleDateString('bn-BD') },
+          { 'বিবরণ': 'ফিল্টারকৃত মোট সারি', 'মান': list.length },
+          { 'বিবরণ': 'সম্পূর্ণ শিটে মোট সারি', 'মান': rptState.rows.length },
+          { 'বিবরণ': 'জাগছে', 'মান': rptState.rows.filter(r => r.statusGroup === 'জাগছে').length },
+          { 'বিবরণ': 'নদীতে', 'মান': rptState.rows.filter(r => r.statusGroup === 'নদীতে').length },
+          { 'বিবরণ': 'বিক্রিত', 'মান': rptState.rows.filter(r => r.statusGroup === 'বিক্রিত').length },
+          { 'বিবরণ': 'নামজারি', 'মান': rptState.rows.filter(r => r.categoryGroup === 'নামজারি').length },
+          { 'বিবরণ': '"ক" তালিকা / খাস', 'মান': rptState.rows.filter(r => r.categoryGroup.includes('ক') || r.categoryGroup.includes('খাস')).length },
+          { 'বিবরণ': '--- দলিলভিত্তিক সংখ্যা ---', 'মান': '' },
+          ...deeds.map(d => ({
+            'বিবরণ': d,
+            'মান': rptState.rows.filter(r => (r.deed || 'অনির্ধারিত') === d).length
+          }))
+        ];
+        const wsSum = XLSX.utils.json_to_sheet(sumRows);
+        wsSum['!cols'] = [{ wch: 34 }, { wch: 24 }];
+        XLSX.utils.book_append_sheet(wb, wsSum, 'সারসংক্ষেপ');
+
+        // Full Data Sheet
+        const wsAll = XLSX.utils.json_to_sheet(mapRows(rptState.rows));
+        wsAll['!cols'] = wsFiltered['!cols'];
+        XLSX.utils.book_append_sheet(wb, wsAll, 'সকল মূল ডাটা');
+
+        XLSX.writeFile(wb, `jomi-report-${dateTag}.xlsx`);
+        showToast('Excel (.xlsx) রিপোর্ট ডাউনলোড হয়েছে।');
+      }
+
+      function bindReportEvents() {
+        loadReportRows();
+        renderReportModule();
+        ['rpt-search', 'rpt-filter-deed', 'rpt-filter-status', 'rpt-filter-cat'].forEach(id => {
+          document.getElementById(id).addEventListener('input', renderReportModule);
+          document.getElementById(id).addEventListener('change', renderReportModule);
+        });
+        document.getElementById('rpt-mode-bar').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-rpt-mode]');
+          if (!btn) return;
+          rptState.mode = btn.dataset.rptMode;
+          renderReportModule();
+        });
+        document.getElementById('btn-rpt-add').addEventListener('click', () => openRptForm(null));
+        document.getElementById('btn-rpt-print').addEventListener('click', () => printReportModule('landscape'));
+        document.getElementById('btn-rpt-pdf').addEventListener('click', openRptPdfPreview);
+        document.getElementById('btn-rpt-xlsx').addEventListener('click', exportReportExcel);
+        document.getElementById('btn-close-rpt-pdf').addEventListener('click', closeRptPdfPreview);
+        document.getElementById('btn-rpt-pdf-print').addEventListener('click', () => printReportModule(document.getElementById('rpt-pdf-orient').value));
+        document.getElementById('btn-rpt-pdf-newwin').addEventListener('click', openRptPdfNewTab);
+        document.getElementById('rpt-pdf-orient').addEventListener('change', openRptPdfPreview);
+        document.getElementById('btn-rpt-csv').addEventListener('click', () => {
+          const headers = ['deed','saKhatian','saDag','saTotalArea','saDeedShare','brsKhatian','brsDag','brsRecorded','brsShareText','statusGroup','statusText','categoryGroup','mutKhatian','mutArea','mutName','rezaulPct','aleyaPct','note'];
+          const list = getFilteredReportRows();
+          const lines = [headers.join(','), ...list.map(r => headers.map(h => csvEscape(r[h])).join(','))];
+          downloadFile(`jomi-report-${new Date().toISOString().slice(0,10)}.csv`, '\uFEFF' + lines.join('\n'), 'text/csv;charset=utf-8');
+          showToast('রিপোর্ট CSV ডাউনলোড হয়েছে।');
+        });
+        document.getElementById('btn-rpt-reset').addEventListener('click', () => {
+          openConfirm('মূল শিটের ডাটা ফিরিয়ে আনবেন?', 'রিপোর্ট মডিউলের সব পরিবর্তন মুছে আপনার আপলোড করা মূল শিটের ২২টি সারি আবার ফিরিয়ে আনা হবে।', () => {
+            rptState.rows = JSON.parse(JSON.stringify(INITIAL_REPORT_ROWS));
+            saveReportRows();
+            renderReportModule();
+            showToast('মূল শিটের ডাটা ফিরিয়ে আনা হয়েছে।');
+          });
+        });
+        document.getElementById('btn-close-rpt-form').addEventListener('click', closeRptForm);
+        document.getElementById('btn-cancel-rpt-form').addEventListener('click', closeRptForm);
+        document.getElementById('rpt-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('rf-id').value;
+          const row = {
+            id: id || `rpt-${Date.now()}`,
+            deed: document.getElementById('rf-deed').value.trim(),
+            saKhatian: document.getElementById('rf-sa-k').value.trim(),
+            saDag: document.getElementById('rf-sa-d').value.trim(),
+            saTotalArea: document.getElementById('rf-sa-tot').value.trim(),
+            saDeedShare: document.getElementById('rf-sa-sh').value.trim(),
+            brsKhatian: document.getElementById('rf-brs-k').value.trim(),
+            brsDag: document.getElementById('rf-brs-d').value.trim(),
+            brsRecorded: document.getElementById('rf-brs-rec').value.trim(),
+            brsShareText: document.getElementById('rf-brs-sh').value.trim(),
+            statusGroup: document.getElementById('rf-st-grp').value,
+            statusText: document.getElementById('rf-st-txt').value.trim() || '-',
+            categoryGroup: document.getElementById('rf-cat-grp').value,
+            categoryText: document.getElementById('rf-cat-txt').value.trim() || '-',
+            mutKhatian: document.getElementById('rf-mut-k').value.trim(),
+            mutArea: document.getElementById('rf-mut-area').value.trim(),
+            mutName: document.getElementById('rf-mut-name').value.trim(),
+            rezaulPct: document.getElementById('rf-rez').value.trim(),
+            aleyaPct: document.getElementById('rf-ale').value.trim(),
+            note: document.getElementById('rf-note').value.trim()
+          };
+          if (id) {
+            const idx = rptState.rows.findIndex(x => x.id === id);
+            if (idx >= 0) rptState.rows[idx] = row;
+            showToast('রিপোর্টের তথ্য হালনাগাদ হয়েছে।');
+          } else {
+            rptState.rows.unshift(row);
+            showToast('নতুন সারি যোগ করা হয়েছে।');
+          }
+          saveReportRows();
+          renderReportModule();
+          closeRptForm();
+        });
+        document.body.addEventListener('click', (e) => {
+          const ed = e.target.closest('[data-rpt-edit]');
+          if (ed) {
+            const row = rptState.rows.find(x => x.id === ed.dataset.rptEdit);
+            if (row) openRptForm(row);
+            return;
+          }
+          const dl = e.target.closest('[data-rpt-del]');
+          if (dl) {
+            const id = dl.dataset.rptDel;
+            openConfirm('সারিটি মুছে ফেলবেন?', 'এই রিপোর্ট সারিটি তালিকা থেকে মুছে যাবে।', () => {
+              rptState.rows = rptState.rows.filter(x => x.id !== id);
+              saveReportRows();
+              renderReportModule();
+              showToast('সারিটি মুছে ফেলা হয়েছে।');
+            });
+          }
+        });
       }
 
       // Initialize
@@ -3215,6 +4766,7 @@
       switchTab('dashboard');
       renderAll();
       loadDocsFromDB();
+      bindReportEvents();
 
       // Bind Cloud Sync Controls
       const savedSyncCfg = loadSyncCfg();
