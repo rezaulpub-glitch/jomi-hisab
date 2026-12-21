@@ -4574,17 +4574,9 @@
             th { background: #f1f5f9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .no-print { margin-bottom: 12px; text-align: right; }
             @media print { .no-print { display: none; } body { margin: 0; } }
-          </style></head><body>
+          </style><\/head><body>
           <div class="no-print"><button onclick="window.print()" style="padding:8px 16px;background:#be123c;color:#fff;border:none;border-radius:8px;font-weight:bold;cursor:pointer;">প্রিন্ট / PDF সেভ করুন</button></div>
-          ${bodyHtml}
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
-  </script>
-</body></html>`;
+          ${bodyHtml}<\/body><\/html>`;
         const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         window.open(url, '_blank');
@@ -4788,6 +4780,13 @@
       document.getElementById('btn-sync-push').addEventListener('click', () => pushRecordsToCloud(true));
       document.getElementById('btn-sync-disconnect').addEventListener('click', () => disconnectCloudSync(false));
     })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
   </script>
 </body>
 </html>
