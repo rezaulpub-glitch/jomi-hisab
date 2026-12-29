@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jomi-hisab-pwa-v13';
+const CACHE_NAME = 'jomi-hisab-pwa-v16';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
